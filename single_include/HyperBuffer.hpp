@@ -12,10 +12,16 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdio>
 #include <cstdlib>
 #include <memory>
 #include <sstream>
+#include <stdexcept>
+#include <string>
+#include <tuple>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 extern "C" 
@@ -33,22 +39,19 @@ extern "C"
 
 
 
-#define UNUSED(x) (void)x
+#define SLB_UNUSED(x) (void)x
 
-/* Macro to detect if exceptions are disabled (works on GCC, Clang and MSVC) 3 */
-#ifndef __has_feature
-#define __has_feature(x) 0
-#endif
-#if !__has_feature(cxx_exceptions) && !defined(__cpp_exceptions) && !defined(__EXCEPTIONS) && !defined(_CPPUNWIND)
-  #define EXCEPTIONS_DISABLED
+/* Detect if exceptions are disabled (works on GCC, Clang and MSVC) */
+#if !defined(__cpp_exceptions) && !defined(__EXCEPTIONS) && !defined(_CPPUNWIND)
+  #define SLB_EXCEPTIONS_DISABLED
 #endif
 
 // GCC
 //  Bug 67371 - Never executed "throw" in constexpr function fails to compile
-//  https://gcc.gnu.org/bugzilla/show_bug.cgi?id=86678
+//  https://gcc.gnu.org/bugzilla/show_bug.cgi?id=67371
 //  Fixed for GCC 9.
 #if defined(__GNUC__) && (__GNUC__ < 9)
-#   define BUG_67371
+#   define SLB_GCC_BUG_67371
 #endif
 
 /* these functions are coming in C++17, MSVC already defines them */
@@ -67,35 +70,45 @@ namespace slb
 // MARK: - Assertion handling
 namespace Assertions
 {
-#ifndef ASSERT
-    #define ASSERT(condition, ...) Assertions::handleAssert(#condition, condition, __FILE__, __LINE__, ##__VA_ARGS__)
+#ifndef SLB_ASSERT
+    #define SLB_ASSERT(condition, ...) \
+        (static_cast<bool>(condition) ? static_cast<void>(0) \
+            : Assertions::assertionFailed(#condition, __FILE__, __LINE__, ##__VA_ARGS__))
 #endif
-#ifndef ASSERT_ALWAYS
-    #define ASSERT_ALWAYS(...) Assertions::handleAssert("", false, __FILE__, __LINE__, ##__VA_ARGS__)
+#ifndef SLB_ASSERT_ALWAYS
+    #define SLB_ASSERT_ALWAYS(...) Assertions::assertionFailed("", __FILE__, __LINE__, ##__VA_ARGS__)
 #endif
 
 /**
- * Custom assertion handler
+ * Failure handler: never returns (throws, or aborts if exceptions are disabled).
  *
- * @note: this assertion handler is constexpr - to allow its use inside constexpr functions.
- * The handler will still be evaluated at runtime, but memory is only allocated IF the assertion is triggered.
+ * @note: constexpr - to allow its use inside constexpr functions. It is only reached if the assertion fails.
  */
-#ifdef BUG_67371
+#ifdef SLB_GCC_BUG_67371
+[[noreturn]] static inline void assertionFailed(const char* conditionAsText, const char* file, int line, const char* message = "")
+#else
+[[noreturn]] static constexpr void assertionFailed(const char* conditionAsText, const char* file, int line, const char* message = "")
+#endif
+{
+#ifdef SLB_EXCEPTIONS_DISABLED
+    std::fprintf(stderr, "Assertion failed: %s (%s:%d) %s\n", conditionAsText, file, line, message);
+    std::abort(); // always terminates, regardless of NDEBUG
+#else
+    throw std::runtime_error(std::string("Assertion failed: ") + conditionAsText + " (" + file + ":" + std::to_string(line) + ") " + message);
+#endif
+}
+
+/** Conditional handler, kept for compatibility with direct callers. */
+#ifdef SLB_GCC_BUG_67371 // GCC 8 and earlier bug: constexpr functions that contain a throw fail to compile.
 static inline void handleAssert(const char* conditionAsText, bool condition, const char* file, int line, const char* message = "")
 #else
 static constexpr void handleAssert(const char* conditionAsText, bool condition, const char* file, int line, const char* message = "")
 #endif
 {
-    if (condition == true) {
+    if (condition) {
         return;
     }
-    
-#ifdef EXCEPTIONS_DISABLED
-    UNUSED(conditionAsText); UNUSED(file); UNUSED(line); UNUSED(message);
-    assert(0 && message);
-#else
-    throw std::runtime_error(std::string("Assertion failed: ") + conditionAsText + " (" + file + ":" + std::to_string(line) + ") " + message);
-#endif
+    assertionFailed(conditionAsText, file, line, message);
 }
 } // namespace Assertions
 
@@ -284,6 +297,21 @@ template<typename... Args, typename T = typename std::common_type_t<Args...>>
 constexpr bool areAllPositive(T first, Args... args) noexcept
 {
     return areAllPositive(first) && areAllPositive(args...);
+}
+
+template<typename T, std::size_t N>
+constexpr bool areAllPositive(const std::array<T, N>& values) noexcept
+{
+    for (std::size_t i = 0; i < N; ++i) {
+        if (!areAllPositive(values[i])) { return false; } // scalar base case
+    }
+    return true;
+}
+
+template<typename T, typename Alloc>
+bool areAllPositive(const std::vector<T, Alloc>& values) noexcept
+{
+    return std::all_of(values.begin(), values.end(), [](const T& v) { return areAllPositive(v); });
 }
 
 // MARK: - Sum
@@ -490,19 +518,25 @@ class BufferGeometry
 public:
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
-    explicit BufferGeometry(I... i) noexcept : m_dimensionExtents{i...}
+    explicit BufferGeometry(I... i) : m_dimensionExtents{i...}
     {
         static_assert(sizeof...(I) == N, "Incorrect number of arguments");
+        SLB_ASSERT(CompiletimeMath::areAllPositive(i...), "Invalid Dimension extents");
     }
     
     /** Constructor that takes the extents of the dimensions as a std::array */
-    explicit BufferGeometry(const std::array<int, N>& dimensionExtents) noexcept : m_dimensionExtents(dimensionExtents) {}
+    explicit BufferGeometry(const std::array<int, N>& dimensionExtents) :
+        m_dimensionExtents(dimensionExtents)
+    {
+        SLB_ASSERT(CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
+    }
     
     /** Constructor that takes the extents of the dimensions as a std::vector */
     explicit BufferGeometry(const std::vector<int>& dimensionExtents)
     {
-        ASSERT(dimensionExtents.size() == N, "Incorrect number of dimension extents");
+        SLB_ASSERT(dimensionExtents.size() == N, "Incorrect number of dimension extents");
         std::copy(dimensionExtents.begin(), dimensionExtents.end(), m_dimensionExtents.begin());
+        SLB_ASSERT(CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
     }
 
     const std::array<int, N>& getDimensionExtents() const noexcept { return m_dimensionExtents; }
@@ -528,8 +562,8 @@ public:
     int getDataArrayOffsetForHighestOrderSubDim(int index) const
     {
         const int totalNumDataEntries = getRequiredDataArraySize();
-        ASSERT(index < m_dimensionExtents[0], "Index out of range");
-        ASSERT(totalNumDataEntries % m_dimensionExtents[0] == 0, "Internal error in buffer geometry!");
+        SLB_ASSERT(index >= 0 && index < m_dimensionExtents[0], "Index out of range");
+        SLB_ASSERT(totalNumDataEntries % m_dimensionExtents[0] == 0, "Internal error in buffer geometry!");
         return index * totalNumDataEntries / m_dimensionExtents[0];
     }
     
@@ -634,9 +668,33 @@ public:
         m_data(m_bufferGeometry.getRequiredDataArraySize()),
         m_pointers(m_bufferGeometry.getRequiredPointerArraySize())
     {
-        ASSERT(CompiletimeMath::areAllPositive(i...), "Invalid Dimension extents");
         m_bufferGeometry.hookupPointerArrayToData(m_data.data(), m_pointers.data());
     }
+    
+    /** Explicit Copy ctor */
+    StoragePolicyOwning(const StoragePolicyOwning& other) :
+        m_bufferGeometry(other.m_bufferGeometry),
+        m_data(other.m_data),
+        m_pointers(other.m_pointers.size())
+    {
+        m_bufferGeometry.hookupPointerArrayToData(m_data.data(), m_pointers.data());
+    }
+    
+    /** Explicit Assignment operator */
+    StoragePolicyOwning& operator=(const StoragePolicyOwning& other)
+    {
+        if (this != &other) {
+            m_bufferGeometry = other.m_bufferGeometry;
+            m_data = other.m_data;                       // no allocation if size is equal
+            m_pointers.resize(other.m_pointers.size());  // no allocation if size is equal
+            m_bufferGeometry.hookupPointerArrayToData(m_data.data(), m_pointers.data());
+        }
+        return *this;
+    }
+
+    StoragePolicyOwning(StoragePolicyOwning&&) noexcept = default;
+    StoragePolicyOwning& operator=(StoragePolicyOwning&&) noexcept = default;
+    ~StoragePolicyOwning() = default;
     
     /** @return a modifiable pointer to a subdimension of the data */
     T* getSubDimData(size_type index) const
@@ -645,7 +703,7 @@ public:
         return getRawData(offset);
     }
 
-    int size(int i) const { ASSERT(i < N); return m_bufferGeometry.getDimensionExtents()[i]; }
+    int size(int i) const { SLB_ASSERT(i >= 0 && i < N, "Dimension index out of range"); return m_bufferGeometry.getDimensionExtents()[i]; }
     const std::array<int, N>& sizes() const noexcept { return m_bufferGeometry.getDimensionExtents(); }
 
     const_pointer_type getDataPointer_Nx() const noexcept { return reinterpret_cast<const_pointer_type>(m_pointers.data()); }
@@ -705,8 +763,7 @@ public:
         m_externalData(preAllocatedDataFlat),
         m_pointers(m_bufferGeometry.getRequiredPointerArraySize())
     {
-        ASSERT(CompiletimeMath::areAllPositive(i...), "Invalid Dimension extents");
-        ASSERT(m_externalData != nullptr);
+        SLB_ASSERT(m_externalData != nullptr);
         m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
     }
 
@@ -719,6 +776,33 @@ public:
         m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
     }
     
+    /** Explicit Copy ctor */
+    StoragePolicyView(const StoragePolicyView& other) :
+        m_bufferGeometry(other.m_bufferGeometry),
+        m_externalData(other.m_externalData),
+        m_pointers(other.m_pointers.size())
+    {
+        m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
+    }
+    
+    /** Explicit Assignment operator */
+    StoragePolicyView& operator=(const StoragePolicyView& other)
+    {
+        if (this != &other) {
+            m_bufferGeometry = other.m_bufferGeometry;
+            m_externalData = other.m_externalData;
+            m_pointers.resize(other.m_pointers.size());  // no allocation if size is equal
+            
+            m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
+        }
+        return *this;
+    }
+
+    StoragePolicyView(StoragePolicyView&&) noexcept = default;
+    StoragePolicyView& operator=(StoragePolicyView&&) noexcept = default;
+    ~StoragePolicyView() = default;
+    
+    
     /** @return a modifiable pointer to a subdimension of the data */
     T* getSubDimData(size_type index) const
     {
@@ -726,7 +810,7 @@ public:
         return &m_externalData[offset];
     }
     
-    int size(int i) const { ASSERT(i < N); return m_bufferGeometry.getDimensionExtents()[i]; }
+    int size(int i) const { SLB_ASSERT(i >= 0 && i < N, "Dimension index out of range"); return m_bufferGeometry.getDimensionExtents()[i]; }
     const std::array<int, N>& sizes() const noexcept { return m_bufferGeometry.getDimensionExtents(); }
 
     const_pointer_type getDataPointer_Nx() const noexcept { return reinterpret_cast<const_pointer_type>(m_pointers.data()); }
@@ -773,7 +857,8 @@ public:
         m_dimensionExtents{static_cast<int>(i)...},
         m_externalData(preAllocatedData)
     {
-        ASSERT(CompiletimeMath::areAllPositive(i...), "Invalid Dimension extents");
+        static_assert(sizeof...(I) == N, "Incorrect number of dimension extents");
+        SLB_ASSERT(CompiletimeMath::areAllPositive(i...), "Invalid Dimension extents");
     }
             
     /** Constructor that takes the extents of the dimensions as a std::array */
@@ -781,16 +866,16 @@ public:
         m_dimensionExtents(dimensionExtents),
         m_externalData(preAllocatedData)
     {
-        ASSERT(CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
+        SLB_ASSERT(CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
     }
     
     /** Constructor that takes the extents of the dimensions as a std::vector */
     StoragePolicyViewNonContiguous(pointer_type preAllocatedData, std::vector<int> dimensionExtentsVector) :
         m_externalData(preAllocatedData)
     {
-        ASSERT(dimensionExtentsVector.size() == N, "Incorrect number of dimension extents");
+        SLB_ASSERT(dimensionExtentsVector.size() == N, "Incorrect number of dimension extents");
         std::copy(dimensionExtentsVector.begin(), dimensionExtentsVector.end(), m_dimensionExtents.begin());
-        ASSERT(CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
+        SLB_ASSERT(CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
     }
     
     /** @return a modifiable pointer to a subdimension of the data */
@@ -799,7 +884,7 @@ public:
         return m_externalData[index];
     }
 
-    int size(int i) const { ASSERT(i < N); return m_dimensionExtents[i]; }
+    int size(int i) const { SLB_ASSERT(i >= 0 && i < N, "Dimension index out of range"); return m_dimensionExtents[i]; }
     const std::array<int, N>& sizes() const noexcept { return m_dimensionExtents; }
 
     const_pointer_type getDataPointer_Nx() const noexcept { return m_externalData; }
@@ -818,15 +903,26 @@ private:
 } // namespace slb
 
 // Macros to restrict a function declaration to certain use cases, e.g. 1-dimensional, higher-dimensional, ...
-#define FOR_N1 template<int M=N, std::enable_if_t<(M==1), int> = 0>
-#define FOR_Nx template<int M=N, std::enable_if_t<(M>1), int> = 0>
+#define SLB_FOR_N1 template<int M=N, std::enable_if_t<(M==1), int> = 0>
+#define SLB_FOR_NX template<int M=N, std::enable_if_t<(M>1), int> = 0>
 
 // For N>1 and any number / exactly N-1 variable arguments
-#define FOR_Nx_V template<int M=N, typename... I, std::enable_if_t<(M>1 && sizeof...(I)<M-1), int> = 0>
-#define FOR_Nx_N template<int M=N, typename... I, std::enable_if_t<(M>1 && sizeof...(I)==M-1), int> = 0>
+#define SLB_FOR_NX_V template<int M=N, typename... I, std::enable_if_t<(M>1 && sizeof...(I)<M-1), int> = 0>
+#define SLB_FOR_NX_N template<int M=N, typename... I, std::enable_if_t<(M>1 && sizeof...(I)==M-1), int> = 0>
 
 namespace slb
 {
+
+namespace detail
+{
+/** Final level of the pointer walk: plain element access */
+template<typename T>
+T& elementAt(T* p, int i) noexcept { return p[i]; }
+
+/** Walks down the pointer hierarchy, one index per level. No allocation, no bounds checks (caller must check). */
+template<typename P, typename... R>
+decltype(auto) elementAt(P* p, int i, int j, R... rest) noexcept { return elementAt(p[i], j, rest...); }
+} // namespace detail
 
 /**
  *  HyperBuffer is a container for dynamically-allocated N-dimensional datasets. The extents of the dimensions have
@@ -876,31 +972,58 @@ public:
     const std::array<int, N>& sizes() const noexcept { return m_storage.sizes(); }
     
     // MARK: data() -- raw pointer to beginning of underlying storage (pointers or data, depending on dimension)
-    FOR_Nx const_pointer_type data() const noexcept { return m_storage.getDataPointer_Nx(); }
-    FOR_Nx       pointer_type data()       noexcept { return m_storage.getDataPointer_Nx(); }
-    FOR_N1           const T* data() const noexcept { return m_storage.getDataPointer_N1(); }
-    FOR_N1                 T* data()       noexcept { return m_storage.getDataPointer_N1(); }
+    SLB_FOR_NX const_pointer_type data() const noexcept { return m_storage.getDataPointer_Nx(); }
+    SLB_FOR_NX       pointer_type data()       noexcept { return m_storage.getDataPointer_Nx(); }
+    SLB_FOR_N1           const T* data() const noexcept { return m_storage.getDataPointer_N1(); }
+    SLB_FOR_N1                 T* data()       noexcept { return m_storage.getDataPointer_N1(); }
     
     // MARK: operator[] -- raw data/pointer access; returns pointer N>1, reference for N=1
-    FOR_Nx subdim_const_pointer_type operator[] (size_type i) const { return m_storage.getDataPointer_Nx()[i]; }
-    FOR_Nx       subdim_pointer_type operator[] (size_type i)       { return m_storage.getDataPointer_Nx()[i]; }
-    FOR_N1                  const T& operator[] (size_type i) const { return m_storage.getDataPointer_N1()[i]; }
-    FOR_N1                        T& operator[] (size_type i)       { return m_storage.getDataPointer_N1()[i]; }
+    SLB_FOR_NX subdim_const_pointer_type operator[] (size_type i) const { return m_storage.getDataPointer_Nx()[i]; }
+    SLB_FOR_NX       subdim_pointer_type operator[] (size_type i)       { return m_storage.getDataPointer_Nx()[i]; }
+    SLB_FOR_N1                  const T& operator[] (size_type i) const { return m_storage.getDataPointer_N1()[i]; }
+    SLB_FOR_N1                        T& operator[] (size_type i)       { return m_storage.getDataPointer_N1()[i]; }
 
-    // MARK: at(...) -- Exists only for call with N parameters, returns data
-    FOR_Nx_N const T& at(size_type dn, I... i) const { return createSubBuffer(dn).at(i...); }
-    FOR_Nx_N       T& at(size_type dn, I... i)       { return createSubBuffer(dn).at(i...); }
-    FOR_N1   const T& at(size_type i)          const { return m_storage.getDataPointer_N1()[i]; }
-    FOR_N1         T& at(size_type i)                { return m_storage.getDataPointer_N1()[i]; }
+    // MARK: at(...) -- Exists only for call with N parameters, returns data. Bounds-checked and allocation-free.
+    SLB_FOR_NX_N const T& at(size_type dn, I... i) const
+    {
+        checkIndices(dn, i...);
+        return detail::elementAt(m_storage.getDataPointer_Nx(), static_cast<int>(dn), static_cast<int>(i)...);
+    }
+    SLB_FOR_NX_N T& at(size_type dn, I... i)
+    {
+        checkIndices(dn, i...);
+        return detail::elementAt(m_storage.getDataPointer_Nx(), static_cast<int>(dn), static_cast<int>(i)...);
+    }
+    SLB_FOR_N1 const T& at(size_type i) const
+    {
+        checkIndices(i);
+        return m_storage.getDataPointer_N1()[i];
+    }
+    SLB_FOR_N1 T& at(size_type i)
+    {
+        checkIndices(i);
+        return m_storage.getDataPointer_N1()[i];
+    }
     
     // MARK: subView(...) -- returns <T,N-1> instance
-    FOR_Nx_V decltype(auto) subView(size_type dn, I... i) const { return createSubBuffer(dn).subView(i...); }
-    FOR_Nx   decltype(auto) subView(size_type dn)         const { return createSubBuffer(dn); }
+    SLB_FOR_NX_V decltype(auto) subView(size_type dn, I... i) const { return createSubBuffer(dn).subView(i...); }
+    SLB_FOR_NX   decltype(auto) subView(size_type dn)         const { return createSubBuffer(dn); }
     
 private:
+    /** Verifies that every index lies within [0, extent) of its dimension. Does not allocate on success. */
+    template<typename... I>
+    void checkIndices(size_type i0, I... rest) const
+    {
+        static_assert(sizeof...(I) + 1 == N, "Incorrect number of indices");
+        const int indices[] = { static_cast<int>(i0), static_cast<int>(rest)... };
+        for (int d = 0; d < N; ++d) {
+            SLB_ASSERT(indices[d] >= 0 && indices[d] < size(d), "Index out of range");
+        }
+    }
+    
     const HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy> createSubBuffer(size_type index) const
     {
-        ASSERT(index < this->size(0), "Index out of range");
+        SLB_ASSERT(index >= 0 && index < this->size(0), "Index out of range");
         auto subViewData = m_storage.getSubDimData(index);
         std::array<int, N-1> subViewDims = StdArrayOperations::shaveOffFirstElement(sizes());
         return HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy>(subViewData, subViewDims);
@@ -927,8 +1050,10 @@ using HyperBufferView = HyperBuffer<T, N, StoragePolicyView <T, N>>;
 template<typename T, int N>
 using HyperBufferViewNC = HyperBuffer<T, N, StoragePolicyViewNonContiguous <T, N>>;
 
-
-
-
-
 } // namespace slb
+
+// These helper macros are only needed within the class definition above
+#undef SLB_FOR_N1
+#undef SLB_FOR_NX
+#undef SLB_FOR_NX_V
+#undef SLB_FOR_NX_N
