@@ -93,7 +93,7 @@ public:
 private:
     const HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy> createSubBuffer(size_type index) const
     {
-        ASSERT(index < this->size(0), "Index out of range");
+        ASSERT(index >= 0 && index < this->size(0), "Index out of range");
         auto subViewData = m_storage.getSubDimData(index);
         std::array<int, N-1> subViewDims = StdArrayOperations::shaveOffFirstElement(sizes());
         return HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy>(subViewData, subViewDims);

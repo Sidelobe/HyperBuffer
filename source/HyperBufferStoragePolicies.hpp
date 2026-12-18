@@ -80,7 +80,7 @@ public:
         return getRawData(offset);
     }
 
-    int size(int i) const { ASSERT(i < N); return m_bufferGeometry.getDimensionExtents()[i]; }
+    int size(int i) const { ASSERT(i >= 0 && i < N, "Dimension index out of range"); return m_bufferGeometry.getDimensionExtents()[i]; }
     const std::array<int, N>& sizes() const noexcept { return m_bufferGeometry.getDimensionExtents(); }
 
     const_pointer_type getDataPointer_Nx() const noexcept { return reinterpret_cast<const_pointer_type>(m_pointers.data()); }
@@ -187,7 +187,7 @@ public:
         return &m_externalData[offset];
     }
     
-    int size(int i) const { ASSERT(i < N); return m_bufferGeometry.getDimensionExtents()[i]; }
+    int size(int i) const { ASSERT(i >= 0 && i < N, "Dimension index out of range"); return m_bufferGeometry.getDimensionExtents()[i]; }
     const std::array<int, N>& sizes() const noexcept { return m_bufferGeometry.getDimensionExtents(); }
 
     const_pointer_type getDataPointer_Nx() const noexcept { return reinterpret_cast<const_pointer_type>(m_pointers.data()); }
@@ -261,7 +261,7 @@ public:
         return m_externalData[index];
     }
 
-    int size(int i) const { ASSERT(i < N); return m_dimensionExtents[i]; }
+    int size(int i) const { ASSERT(i >= 0 && i < N, "Dimension index out of range"); return m_dimensionExtents[i]; }
     const std::array<int, N>& sizes() const noexcept { return m_dimensionExtents; }
 
     const_pointer_type getDataPointer_Nx() const noexcept { return m_externalData; }

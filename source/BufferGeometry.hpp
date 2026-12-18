@@ -77,7 +77,7 @@ public:
     int getDataArrayOffsetForHighestOrderSubDim(int index) const
     {
         const int totalNumDataEntries = getRequiredDataArraySize();
-        ASSERT(index < m_dimensionExtents[0], "Index out of range");
+        ASSERT(index >= 0 && index < m_dimensionExtents[0], "Index out of range");
         ASSERT(totalNumDataEntries % m_dimensionExtents[0] == 0, "Internal error in buffer geometry!");
         return index * totalNumDataEntries / m_dimensionExtents[0];
     }
