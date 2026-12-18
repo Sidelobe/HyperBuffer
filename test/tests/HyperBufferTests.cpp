@@ -450,6 +450,68 @@ TEST_CASE("HyperBuffer: sub-buffer construction & at() access")
     }
 }
 
+TEST_CASE("HyperBuffer: at() is bounds-checked and does not allocate")
+{
+    auto verify = [](auto& buffer)
+    {
+        // all dimensions: {3, 3, 8}
+        fillWith3DSequence(buffer);
+        REQUIRE(buffer.at(2, 1, 7) == 2*24 + 1*8 + 7);
+        
+        REQUIRE_THROWS(buffer.at(3, 0, 0));
+        REQUIRE_THROWS(buffer.at(0, 3, 0));
+        REQUIRE_THROWS(buffer.at(0, 0, 8));
+        REQUIRE_THROWS(buffer.at(-1, 0, 0));
+        REQUIRE_THROWS(buffer.at(0, -1, 0));
+        REQUIRE_THROWS(buffer.at(0, 0, -1));
+        
+        const auto& constBuffer = buffer;
+        REQUIRE_THROWS(constBuffer.at(0, 0, 8));
+        REQUIRE(constBuffer.at(1, 2, 3) == 24 + 16 + 3);
+        
+        { // successful and failing-free access path must not allocate
+            ScopedMemorySentinel sentinel;
+            buffer.at(1, 2, 3) = 5;
+            int a = constBuffer.at(2, 2, 7); UNUSED(a);
+        }
+    };
+    
+    SECTION("owning") {
+        HyperBuffer<int, 3> buffer(3, 3, 8);
+        verify(buffer);
+    }
+    SECTION("view flat") {
+        int data[3*3*8];
+        HyperBufferView<int, 3> buffer(data, 3, 3, 8);
+        verify(buffer);
+    }
+    SECTION("non-contiguous view") {
+        BUILD_NC_ON_STACK_3_3_8(nonContiguousData);
+        HyperBufferViewNC<int, 3> buffer(nonContiguousData, 3, 3, 8);
+        verify(buffer);
+    }
+    SECTION("1D") {
+        HyperBuffer<int, 1> buffer(4);
+        REQUIRE_NOTHROW(buffer.at(3));
+        REQUIRE_THROWS(buffer.at(4));
+        REQUIRE_THROWS(buffer.at(-1));
+    }
+    SECTION("2D") {
+        HyperBuffer<int, 2> buffer(2, 4);
+        REQUIRE_NOTHROW(buffer.at(1, 3));
+        REQUIRE_THROWS(buffer.at(2, 0));
+        REQUIRE_THROWS(buffer.at(0, 4));
+        REQUIRE_THROWS(buffer.at(0, -1));
+    }
+    SECTION("sub-view index") {
+        HyperBuffer<int, 3> buffer(3, 3, 8);
+        REQUIRE_THROWS(buffer.subView(-1));
+        REQUIRE_THROWS(buffer.subView(3));
+        REQUIRE_THROWS(buffer.size(-1));
+        REQUIRE_THROWS(buffer.size(3));
+    }
+}
+
 TEST_CASE("HyperBuffer: Sub-Buffer Assignmemt")
 {
     HyperBuffer<int, 3> buffer(2, 2, 4);

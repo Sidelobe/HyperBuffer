@@ -21,6 +21,17 @@
 namespace slb
 {
 
+namespace detail
+{
+/** Final level of the pointer walk: plain element access */
+template<typename T>
+T& elementAt(T* p, int i) noexcept { return p[i]; }
+
+/** Walks down the pointer hierarchy, one index per level. No allocation, no bounds checks (caller must check). */
+template<typename P, typename... R>
+decltype(auto) elementAt(P* p, int i, int j, R... rest) noexcept { return elementAt(p[i], j, rest...); }
+} // namespace detail
+
 /**
  *  HyperBuffer is a container for dynamically-allocated N-dimensional datasets. The extents of the dimensions have
  *  to be supplied during construction and are not changeable afterwards.
@@ -80,17 +91,44 @@ public:
     FOR_N1                  const T& operator[] (size_type i) const { return m_storage.getDataPointer_N1()[i]; }
     FOR_N1                        T& operator[] (size_type i)       { return m_storage.getDataPointer_N1()[i]; }
 
-    // MARK: at(...) -- Exists only for call with N parameters, returns data
-    FOR_Nx_N const T& at(size_type dn, I... i) const { return createSubBuffer(dn).at(i...); }
-    FOR_Nx_N       T& at(size_type dn, I... i)       { return createSubBuffer(dn).at(i...); }
-    FOR_N1   const T& at(size_type i)          const { return m_storage.getDataPointer_N1()[i]; }
-    FOR_N1         T& at(size_type i)                { return m_storage.getDataPointer_N1()[i]; }
+    // MARK: at(...) -- Exists only for call with N parameters, returns data. Bounds-checked and allocation-free.
+    FOR_Nx_N const T& at(size_type dn, I... i) const
+    {
+        checkIndices(dn, i...);
+        return detail::elementAt(m_storage.getDataPointer_Nx(), static_cast<int>(dn), static_cast<int>(i)...);
+    }
+    FOR_Nx_N T& at(size_type dn, I... i)
+    {
+        checkIndices(dn, i...);
+        return detail::elementAt(m_storage.getDataPointer_Nx(), static_cast<int>(dn), static_cast<int>(i)...);
+    }
+    FOR_N1 const T& at(size_type i) const
+    {
+        checkIndices(i);
+        return m_storage.getDataPointer_N1()[i];
+    }
+    FOR_N1 T& at(size_type i)
+    {
+        checkIndices(i);
+        return m_storage.getDataPointer_N1()[i];
+    }
     
     // MARK: subView(...) -- returns <T,N-1> instance
     FOR_Nx_V decltype(auto) subView(size_type dn, I... i) const { return createSubBuffer(dn).subView(i...); }
     FOR_Nx   decltype(auto) subView(size_type dn)         const { return createSubBuffer(dn); }
     
 private:
+    /** Verifies that every index lies within [0, extent) of its dimension. Does not allocate on success. */
+    template<typename... I>
+    void checkIndices(size_type i0, I... rest) const
+    {
+        static_assert(sizeof...(I) + 1 == N, "Incorrect number of indices");
+        const int indices[] = { static_cast<int>(i0), static_cast<int>(rest)... };
+        for (int d = 0; d < N; ++d) {
+            ASSERT(indices[d] >= 0 && indices[d] < size(d), "Index out of range");
+        }
+    }
+    
     const HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy> createSubBuffer(size_type index) const
     {
         ASSERT(index >= 0 && index < this->size(0), "Index out of range");
