@@ -59,7 +59,7 @@ TEST_CASE("Copy/Move a HyperBuffer with internal allocation")
     
     // Copy Ctor
     HyperBuffer<int, N> bufferCopyCtor(buffer);
-    verifyBuffer(bufferCopy);
+    verifyBuffer(bufferCopyCtor);
     verifyBuffer(buffer); // original remains untouched
     
     // verify no memory is allocated during copy to buffer with same size
@@ -73,7 +73,7 @@ TEST_CASE("Copy/Move a HyperBuffer with internal allocation")
     std::array<int, 3> dimsSmaller {2, 2, 6};
     HyperBuffer<int, N> bufferCopySmallerSize(dimsSmaller);
     bufferCopySmallerSize = buffer;
-    verifyBuffer(bufferCopy);
+    verifyBuffer(bufferCopySmallerSize);
     verifyBuffer(buffer); // original remains untouched
     
     // Move assignment operator
