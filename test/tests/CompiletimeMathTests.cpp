@@ -32,6 +32,9 @@ TEST_CASE("CompiletimeMath Tests")
         static_assert(areAllPositive(1, 2, 99) == true, "");
         static_assert(areAllPositive(1, 2, -99) == false, "");
         static_assert(areAllPositive(0, 0) == false, "");
+        static_assert(areAllPositive(std::array<int, 3>{1, 2, 3}) == true, "");
+        static_assert(areAllPositive(std::array<int, 3>{1, -2, 3}) == false, "");
+        static_assert(areAllPositive(std::array<int, 2>{5, -1}) == false, "");  // lexicographic compare would wrongly pass
     }
     
     SECTION("sum") {
@@ -153,6 +156,12 @@ TEST_CASE("CompiletimeMath Tests")
     REQUIRE_FALSE(areAllPositive(1, 2, -3));
     REQUIRE(areAllPositive(1, 3, 6));
     REQUIRE_FALSE(areAllPositive(-1, 3, 6));
+    REQUIRE(areAllPositive(std::array<int, 3>{1, 2, 3}));
+    REQUIRE_FALSE(areAllPositive(std::array<int, 2>{5, -1}));
+    REQUIRE(areAllPositive(std::vector<int>{1, 2, 3}));
+    REQUIRE_FALSE(areAllPositive(std::vector<int>{1, -2, 3}));
+    REQUIRE_FALSE(areAllPositive(std::vector<int>{5, -1}));
+    REQUIRE_FALSE(areAllPositive(std::vector<int>{0}));
 
     REQUIRE(sumOverRange(1, 0, 2, 2, 3) == 0); // zero summands
     REQUIRE(sumOverRange(2, -1, 2, 2, 3) == 0); // negative num summands

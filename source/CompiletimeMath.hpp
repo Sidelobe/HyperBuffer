@@ -29,6 +29,21 @@ constexpr bool areAllPositive(T first, Args... args) noexcept
     return areAllPositive(first) && areAllPositive(args...);
 }
 
+template<typename T, std::size_t N>
+constexpr bool areAllPositive(const std::array<T, N>& values) noexcept
+{
+    for (std::size_t i = 0; i < N; ++i) {
+        if (!areAllPositive(values[i])) { return false; } // scalar base case
+    }
+    return true;
+}
+
+template<typename T, typename Alloc>
+bool areAllPositive(const std::vector<T, Alloc>& values) noexcept
+{
+    return std::all_of(values.begin(), values.end(), [](const T& v) { return areAllPositive(v); });
+}
+
 // MARK: - Sum
 /** Calculate the sum of a given number of args in parameter pack - starting from the given firstSummand (1-based) */
 template<typename... Args, typename T = typename std::common_type_t<Args...>>
