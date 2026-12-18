@@ -346,4 +346,14 @@ TEST_CASE("Copies of owning/view buffers do not alias the source's internal memo
         source.reset();
         REQUIRE(copy[1][0][5] == 333);
     }
+    SECTION("View: copy keeps data but owns its own pointer table") {
+        int data[3*2*8] {0};
+        auto source = std::make_unique<HyperBufferView<int, 3>>(data, 3, 2, 8);
+        HyperBufferView<int, 3> copy(*source);
+        REQUIRE(copy.data() != source->data());  // different pointer table
+        REQUIRE(&copy[1][0][5] == &(*source)[1][0][5]);  // same data
+        source.reset();
+        copy[1][0][5] = 7;
+        REQUIRE(data[1*2*8 + 5] == 7);
+    }
 }

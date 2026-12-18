@@ -155,6 +155,33 @@ public:
         m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
     }
     
+    /** Explicit Copy ctor */
+    StoragePolicyView(const StoragePolicyView& other) :
+        m_bufferGeometry(other.m_bufferGeometry),
+        m_externalData(other.m_externalData),
+        m_pointers(other.m_pointers.size())
+    {
+        m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
+    }
+    
+    /** Explicit Assignment operator */
+    StoragePolicyView& operator=(const StoragePolicyView& other)
+    {
+        if (this != &other) {
+            m_bufferGeometry = other.m_bufferGeometry;
+            m_externalData = other.m_externalData;
+            m_pointers.resize(other.m_pointers.size());  // no allocation if size is equal
+            
+            m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
+        }
+        return *this;
+    }
+
+    StoragePolicyView(StoragePolicyView&&) noexcept = default;
+    StoragePolicyView& operator=(StoragePolicyView&&) noexcept = default;
+    ~StoragePolicyView() = default;
+    
+    
     /** @return a modifiable pointer to a subdimension of the data */
     T* getSubDimData(size_type index) const
     {
