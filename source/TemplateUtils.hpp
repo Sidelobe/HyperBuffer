@@ -9,6 +9,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <sstream>
 #include <type_traits>
@@ -48,34 +49,44 @@ namespace slb
 namespace Assertions
 {
 #ifndef ASSERT
-    #define ASSERT(condition, ...) Assertions::handleAssert(#condition, condition, __FILE__, __LINE__, ##__VA_ARGS__)
+    #define ASSERT(condition, ...) \
+        (static_cast<bool>(condition) ? static_cast<void>(0) \
+            : Assertions::assertionFailed(#condition, __FILE__, __LINE__, ##__VA_ARGS__))
 #endif
 #ifndef ASSERT_ALWAYS
-    #define ASSERT_ALWAYS(...) Assertions::handleAssert("", false, __FILE__, __LINE__, ##__VA_ARGS__)
+    #define ASSERT_ALWAYS(...) Assertions::assertionFailed("", __FILE__, __LINE__, ##__VA_ARGS__)
 #endif
 
 /**
- * Custom assertion handler
+ * Failure handler: never returns (throws, or aborts if exceptions are disabled).
  *
- * @note: this assertion handler is constexpr - to allow its use inside constexpr functions.
- * The handler will still be evaluated at runtime, but memory is only allocated IF the assertion is triggered.
+ * @note: constexpr - to allow its use inside constexpr functions. It is only reached if the assertion fails.
  */
 #ifdef BUG_67371
+[[noreturn]] static inline void assertionFailed(const char* conditionAsText, const char* file, int line, const char* message = "")
+#else
+[[noreturn]] static constexpr void assertionFailed(const char* conditionAsText, const char* file, int line, const char* message = "")
+#endif
+{
+#ifdef EXCEPTIONS_DISABLED
+    std::fprintf(stderr, "Assertion failed: %s (%s:%d) %s\n", conditionAsText, file, line, message);
+    std::abort(); // always terminates, regardless of NDEBUG
+#else
+    throw std::runtime_error(std::string("Assertion failed: ") + conditionAsText + " (" + file + ":" + std::to_string(line) + ") " + message);
+#endif
+}
+
+/** Conditional handler, kept for compatibility with direct callers. */
+#ifdef BUG_67371 // GCC 8 and earlier bug: constexpr functions that contain a throw fail to compile.
 static inline void handleAssert(const char* conditionAsText, bool condition, const char* file, int line, const char* message = "")
 #else
 static constexpr void handleAssert(const char* conditionAsText, bool condition, const char* file, int line, const char* message = "")
 #endif
 {
-    if (condition == true) {
+    if (condition) {
         return;
     }
-    
-#ifdef EXCEPTIONS_DISABLED
-    UNUSED(conditionAsText); UNUSED(file); UNUSED(line); UNUSED(message);
-    assert(0 && message);
-#else
-    throw std::runtime_error(std::string("Assertion failed: ") + conditionAsText + " (" + file + ":" + std::to_string(line) + ") " + message);
-#endif
+    assertionFailed(conditionAsText, file, line, message);
 }
 } // namespace Assertions
 
