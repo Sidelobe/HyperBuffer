@@ -45,7 +45,6 @@ public:
         m_data(m_bufferGeometry.getRequiredDataArraySize()),
         m_pointers(m_bufferGeometry.getRequiredPointerArraySize())
     {
-        ASSERT(CompiletimeMath::areAllPositive(i...), "Invalid Dimension extents");
         m_bufferGeometry.hookupPointerArrayToData(m_data.data(), m_pointers.data());
     }
     
@@ -141,7 +140,6 @@ public:
         m_externalData(preAllocatedDataFlat),
         m_pointers(m_bufferGeometry.getRequiredPointerArraySize())
     {
-        ASSERT(CompiletimeMath::areAllPositive(i...), "Invalid Dimension extents");
         ASSERT(m_externalData != nullptr);
         m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
     }
@@ -236,6 +234,7 @@ public:
         m_dimensionExtents{static_cast<int>(i)...},
         m_externalData(preAllocatedData)
     {
+        static_assert(sizeof...(I) == N, "Incorrect number of dimension extents");
         ASSERT(CompiletimeMath::areAllPositive(i...), "Invalid Dimension extents");
     }
             
