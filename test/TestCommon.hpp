@@ -10,11 +10,8 @@
 
 #include <catch2/catch.hpp>
 
-/* Macro to detect if exceptions are disabled (works on GCC, Clang and MSVC) 3 */
-#ifndef __has_feature
-    #define __has_feature(x) 0
-#endif
-#if !__has_feature(cxx_exceptions) && !defined(__cpp_exceptions) && !defined(__EXCEPTIONS) && !defined(_CPPUNWIND)
+/* Detect if exceptions are disabled (works on GCC, Clang and MSVC) */
+#if !defined(__cpp_exceptions) && !defined(__EXCEPTIONS) && !defined(_CPPUNWIND)
   #define SLB_EXCEPTIONS_DISABLED
 #endif
 

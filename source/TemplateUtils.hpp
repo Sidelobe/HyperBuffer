@@ -21,17 +21,14 @@
 
 #define SLB_UNUSED(x) (void)x
 
-/* Macro to detect if exceptions are disabled (works on GCC, Clang and MSVC) 3 */
-#ifndef __has_feature
-#define __has_feature(x) 0
-#endif
-#if !__has_feature(cxx_exceptions) && !defined(__cpp_exceptions) && !defined(__EXCEPTIONS) && !defined(_CPPUNWIND)
+/* Detect if exceptions are disabled (works on GCC, Clang and MSVC) */
+#if !defined(__cpp_exceptions) && !defined(__EXCEPTIONS) && !defined(_CPPUNWIND)
   #define SLB_EXCEPTIONS_DISABLED
 #endif
 
 // GCC
 //  Bug 67371 - Never executed "throw" in constexpr function fails to compile
-//  https://gcc.gnu.org/bugzilla/show_bug.cgi?id=86678
+//  https://gcc.gnu.org/bugzilla/show_bug.cgi?id=67371
 //  Fixed for GCC 9.
 #if defined(__GNUC__) && (__GNUC__ < 9)
 #   define SLB_GCC_BUG_67371
