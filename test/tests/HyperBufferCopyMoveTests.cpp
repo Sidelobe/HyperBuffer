@@ -254,7 +254,7 @@ TEST_CASE("Copy/Move a HyperBuffer with external, multi-dimensional allocation")
     {
         ScopedMemorySentinel sentinel;
         HyperBufferViewNC<int, N> bufferCopy = buffer;
-        UNUSED(bufferCopy);
+        SLB_UNUSED(bufferCopy);
     }
     HyperBufferViewNC<int, N> bufferCopy = buffer;
     verifyBuffer(bufferCopy);
@@ -317,7 +317,7 @@ TEST_CASE("Copy/Move a HyperBuffer with external, multi-dimensional allocation")
         {
             ScopedMemorySentinel sentinel;
             HyperBufferViewNC<int, N> bufferMovedCtor(std::move(bufferMovedFrom));
-            UNUSED(bufferMovedCtor);
+            SLB_UNUSED(bufferMovedCtor);
         }
         //REQUIRE bufferMovedFrom.data() != nullptr -- original remains untouched -- NOTE: this cannot be relied upon
     }

@@ -80,12 +80,12 @@ TEST_CASE("HyperBuffer Tests - Construction and Data Access")
             ScopedMemorySentinel sentinel;
             buffer[2] = -2;
             buffer.at(3) = -888;
-            int d0 = buffer.size(0); UNUSED(d0);
-            const int* dims = buffer.sizes().data(); UNUSED(dims);
-            auto dimsArray = buffer.sizes(); UNUSED(dimsArray);
-            int* raw = buffer.data(); UNUSED(raw);
+            int d0 = buffer.size(0); SLB_UNUSED(d0);
+            const int* dims = buffer.sizes().data(); SLB_UNUSED(dims);
+            auto dimsArray = buffer.sizes(); SLB_UNUSED(dimsArray);
+            int* raw = buffer.data(); SLB_UNUSED(raw);
             const auto& constBuffer = buffer;
-            const int* rawConst = constBuffer.data(); UNUSED(rawConst);
+            const int* rawConst = constBuffer.data(); SLB_UNUSED(rawConst);
         }
         // const operator[]
         const auto& constBuffer = buffer;
@@ -121,10 +121,10 @@ TEST_CASE("HyperBuffer Tests - Construction and Data Access")
         { // Verify all access operations do not allocate memory
             ScopedMemorySentinel sentinel;
             buffer[0][2] = -2;
-            int d0 = buffer.size(0); UNUSED(d0);
-            const int* dims = buffer.sizes().data(); UNUSED(dims);
-            auto dimsArray = buffer.sizes(); UNUSED(dimsArray);
-            int** raw = buffer.data(); UNUSED(raw);
+            int d0 = buffer.size(0); SLB_UNUSED(d0);
+            const int* dims = buffer.sizes().data(); SLB_UNUSED(dims);
+            auto dimsArray = buffer.sizes(); SLB_UNUSED(dimsArray);
+            int** raw = buffer.data(); SLB_UNUSED(raw);
         }
     };
     auto verify3D = [](auto& buffer)
@@ -151,12 +151,12 @@ TEST_CASE("HyperBuffer Tests - Construction and Data Access")
         { // Verify all access operations do not allocate memory
             ScopedMemorySentinel sentinel;
             buffer[0][2][0] = -2;
-            int d0 = buffer.size(0); UNUSED(d0);
-            const int* dimsPtr = buffer.sizes().data(); UNUSED(dimsPtr);
-            auto dimsArray = buffer.sizes(); UNUSED(dimsArray);
-            int*** raw = buffer.data();     UNUSED(raw);
+            int d0 = buffer.size(0); SLB_UNUSED(d0);
+            const int* dimsPtr = buffer.sizes().data(); SLB_UNUSED(dimsPtr);
+            auto dimsArray = buffer.sizes(); SLB_UNUSED(dimsArray);
+            int*** raw = buffer.data();     SLB_UNUSED(raw);
             const auto& constBuffer = buffer;
-            const int* const* const* rawConst = constBuffer.data(); UNUSED(rawConst);
+            const int* const* const* rawConst = constBuffer.data(); SLB_UNUSED(rawConst);
         }
     };
     
@@ -218,11 +218,11 @@ TEST_CASE("HyperBuffer Tests - Construction and Data Access")
         { // Verify .at() operations do not allocate memory for HyperBufferViewNC
             ScopedMemorySentinel sentinel;
             buffer2D.at(1, 2) = -1;
-            int a = buffer2D.at(1, 2); UNUSED(a);
-            auto aa = buffer2D.subView(1); UNUSED(aa);
+            int a = buffer2D.at(1, 2); SLB_UNUSED(a);
+            auto aa = buffer2D.subView(1); SLB_UNUSED(aa);
             buffer3D.at(1, 2, 0) = -888;
-            int b = buffer3D.at(1, 2, 0); UNUSED(b);
-            auto bb = buffer3D.subView(1, 2); UNUSED(bb);
+            int b = buffer3D.at(1, 2, 0); SLB_UNUSED(b);
+            auto bb = buffer3D.subView(1, 2); SLB_UNUSED(bb);
         }
     }
 }
@@ -358,7 +358,7 @@ TEST_CASE("HyperBuffer const correctness")
         
         // Explicitly test a 1D owning, because above verify function only checks HyperBufferView after being reduced to subBuffers
         const HyperBuffer<int, 1> constBuffer1D(4);
-        int a = constBuffer1D.at(2); (UNUSED(a));
+        int a = constBuffer1D.at(2); (SLB_UNUSED(a));
         static_assert(std::is_trivially_assignable<int&, decltype(constBuffer1D.at(1))>::value, "Can assign to a const");
         static_assert(!std::is_trivially_assignable<decltype(constBuffer1D.at(1)), int*>::value, "Cannot write to a const");
     }
@@ -445,7 +445,7 @@ TEST_CASE("HyperBuffer: sub-buffer construction & at() access")
         { // Creating a sub-buffer also does not allocate memory
             ScopedMemorySentinel sentinel;
             auto subBuffer = buffer.subView(1);
-            UNUSED(subBuffer);
+            SLB_UNUSED(subBuffer);
         }
     }
 }
@@ -472,7 +472,7 @@ TEST_CASE("HyperBuffer: at() is bounds-checked and does not allocate")
         { // successful and failing-free access path must not allocate
             ScopedMemorySentinel sentinel;
             buffer.at(1, 2, 3) = 5;
-            int a = constBuffer.at(2, 2, 7); UNUSED(a);
+            int a = constBuffer.at(2, 2, 7); SLB_UNUSED(a);
         }
     };
     

@@ -287,7 +287,7 @@ TEST_CASE("BufferGeometry Tests")
             bufferGeo4.getDataArrayOffsetForHighestOrderSubDim(1);
             bufferGeo5.getDataArrayOffsetForHighestOrderSubDim(1);
 
-            auto e = bufferGeo5.getDimensionExtents(); UNUSED(e);
+            auto e = bufferGeo5.getDimensionExtents(); SLB_UNUSED(e);
            
             float data [CompiletimeMath::product(2, 3, 2, 3, 6)] {0};
             constexpr int pointerDimensions = 4;
@@ -308,7 +308,7 @@ TEST_CASE("BufferGeometry Tests")
         {
             ScopedMemorySentinel sentinel;
             BufferGeometry<4> bufferGeo4MovedTo = std::move(bufferGeo4);
-            UNUSED(bufferGeo4MovedTo);
+            SLB_UNUSED(bufferGeo4MovedTo);
         }
     }
     SECTION("Verify move assignment ctor does not allocate") {
@@ -316,7 +316,7 @@ TEST_CASE("BufferGeometry Tests")
         {
             ScopedMemorySentinel sentinel;
             BufferGeometry<4> bufferGeo4MovedTo(bufferGeo4);
-            UNUSED(bufferGeo4MovedTo);
+            SLB_UNUSED(bufferGeo4MovedTo);
         }
     }
 }

@@ -19,14 +19,14 @@
 #include <type_traits>
 #include <utility>
 
-#define UNUSED(x) (void)x
+#define SLB_UNUSED(x) (void)x
 
 /* Macro to detect if exceptions are disabled (works on GCC, Clang and MSVC) 3 */
 #ifndef __has_feature
 #define __has_feature(x) 0
 #endif
 #if !__has_feature(cxx_exceptions) && !defined(__cpp_exceptions) && !defined(__EXCEPTIONS) && !defined(_CPPUNWIND)
-  #define EXCEPTIONS_DISABLED
+  #define SLB_EXCEPTIONS_DISABLED
 #endif
 
 // GCC
@@ -34,7 +34,7 @@
 //  https://gcc.gnu.org/bugzilla/show_bug.cgi?id=86678
 //  Fixed for GCC 9.
 #if defined(__GNUC__) && (__GNUC__ < 9)
-#   define BUG_67371
+#   define SLB_GCC_BUG_67371
 #endif
 
 /* these functions are coming in C++17, MSVC already defines them */
@@ -53,13 +53,13 @@ namespace slb
 // MARK: - Assertion handling
 namespace Assertions
 {
-#ifndef ASSERT
-    #define ASSERT(condition, ...) \
+#ifndef SLB_ASSERT
+    #define SLB_ASSERT(condition, ...) \
         (static_cast<bool>(condition) ? static_cast<void>(0) \
             : Assertions::assertionFailed(#condition, __FILE__, __LINE__, ##__VA_ARGS__))
 #endif
-#ifndef ASSERT_ALWAYS
-    #define ASSERT_ALWAYS(...) Assertions::assertionFailed("", __FILE__, __LINE__, ##__VA_ARGS__)
+#ifndef SLB_ASSERT_ALWAYS
+    #define SLB_ASSERT_ALWAYS(...) Assertions::assertionFailed("", __FILE__, __LINE__, ##__VA_ARGS__)
 #endif
 
 /**
@@ -67,13 +67,13 @@ namespace Assertions
  *
  * @note: constexpr - to allow its use inside constexpr functions. It is only reached if the assertion fails.
  */
-#ifdef BUG_67371
+#ifdef SLB_GCC_BUG_67371
 [[noreturn]] static inline void assertionFailed(const char* conditionAsText, const char* file, int line, const char* message = "")
 #else
 [[noreturn]] static constexpr void assertionFailed(const char* conditionAsText, const char* file, int line, const char* message = "")
 #endif
 {
-#ifdef EXCEPTIONS_DISABLED
+#ifdef SLB_EXCEPTIONS_DISABLED
     std::fprintf(stderr, "Assertion failed: %s (%s:%d) %s\n", conditionAsText, file, line, message);
     std::abort(); // always terminates, regardless of NDEBUG
 #else
@@ -82,7 +82,7 @@ namespace Assertions
 }
 
 /** Conditional handler, kept for compatibility with direct callers. */
-#ifdef BUG_67371 // GCC 8 and earlier bug: constexpr functions that contain a throw fail to compile.
+#ifdef SLB_GCC_BUG_67371 // GCC 8 and earlier bug: constexpr functions that contain a throw fail to compile.
 static inline void handleAssert(const char* conditionAsText, bool condition, const char* file, int line, const char* message = "")
 #else
 static constexpr void handleAssert(const char* conditionAsText, bool condition, const char* file, int line, const char* message = "")
