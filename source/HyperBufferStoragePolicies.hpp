@@ -49,6 +49,31 @@ public:
         m_bufferGeometry.hookupPointerArrayToData(m_data.data(), m_pointers.data());
     }
     
+    /** Explicit Copy ctor */
+    StoragePolicyOwning(const StoragePolicyOwning& other) :
+        m_bufferGeometry(other.m_bufferGeometry),
+        m_data(other.m_data),
+        m_pointers(other.m_pointers.size())
+    {
+        m_bufferGeometry.hookupPointerArrayToData(m_data.data(), m_pointers.data());
+    }
+    
+    /** Explicit Assignment operator */
+    StoragePolicyOwning& operator=(const StoragePolicyOwning& other)
+    {
+        if (this != &other) {
+            m_bufferGeometry = other.m_bufferGeometry;
+            m_data = other.m_data;                       // no allocation if size is equal
+            m_pointers.resize(other.m_pointers.size());  // no allocation if size is equal
+            m_bufferGeometry.hookupPointerArrayToData(m_data.data(), m_pointers.data());
+        }
+        return *this;
+    }
+
+    StoragePolicyOwning(StoragePolicyOwning&&) noexcept = default;
+    StoragePolicyOwning& operator=(StoragePolicyOwning&&) noexcept = default;
+    ~StoragePolicyOwning() = default;
+    
     /** @return a modifiable pointer to a subdimension of the data */
     T* getSubDimData(size_type index) const
     {

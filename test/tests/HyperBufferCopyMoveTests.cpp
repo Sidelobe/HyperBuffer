@@ -323,3 +323,27 @@ TEST_CASE("Copy/Move a HyperBuffer with external, multi-dimensional allocation")
     }
 }
 
+TEST_CASE("Copies of owning/view buffers do not alias the source's internal memory")
+{
+    SECTION("Owning: copy ctor") {
+        auto source = std::make_unique<HyperBuffer<int, 3>>(3, 2, 8);
+        (*source)[1][0][5] = 333;
+        HyperBuffer<int, 3> copy(*source);
+        REQUIRE(&copy[1][0][5] != &(*source)[1][0][5]);
+        copy[1][0][5] = 1;
+        REQUIRE((*source)[1][0][5] == 333);
+        source.reset();                    // copy must survive (run with -DASAN=ON)
+        REQUIRE(copy[1][0][5] == 1);
+        copy[2][1][7] = 5;                 // walks the pointer table
+        REQUIRE(copy[2][1][7] == 5);
+    }
+    SECTION("Owning: copy assignment, same size") {
+        auto source = std::make_unique<HyperBuffer<int, 3>>(3, 2, 8);
+        (*source)[1][0][5] = 333;
+        HyperBuffer<int, 3> copy(3, 2, 8);
+        copy = *source;
+        REQUIRE(&copy[1][0][5] != &(*source)[1][0][5]);
+        source.reset();
+        REQUIRE(copy[1][0][5] == 333);
+    }
+}
