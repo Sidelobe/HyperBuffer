@@ -5,7 +5,7 @@
 //  ╠═╣└┬┘├─┘├┤ ├┬┘  ╠╩╗│ │├┤ ├┤ ├┤ ├┬┘
 //  ╩ ╩ ┴ ┴  └─┘┴└─  ╚═╝└─┘└  └  └─┘┴└─
 //
-//  © 2023 Lorenz Bucher - all rights reserved
+//  © 2023-2027 Lorenz Bucher - all rights reserved
 //  https://github.com/Sidelobe/HyperBuffer
 
 #pragma once
@@ -28,7 +28,7 @@ extern "C"
 //  ╠═╣└┬┘├─┘├┤ ├┬┘  ╠╩╗│ │├┤ ├┤ ├┤ ├┬┘
 //  ╩ ╩ ┴ ┴  └─┘┴└─  ╚═╝└─┘└  └  └─┘┴└─
 //
-//  © 2023 Lorenz Bucher - all rights reserved
+//  © 2023-2027 Lorenz Bucher - all rights reserved
 //  https://github.com/Sidelobe/HyperBuffer
 
 
@@ -262,7 +262,7 @@ constexpr auto apply(F&& f, const int (&array)[N]) noexcept
 //  ╠═╣└┬┘├─┘├┤ ├┬┘  ╠╩╗│ │├┤ ├┤ ├┤ ├┬┘
 //  ╩ ╩ ┴ ┴  └─┘┴└─  ╚═╝└─┘└  └  └─┘┴└─
 //
-//  © 2023 Lorenz Bucher - all rights reserved
+//  © 2023-2027 Lorenz Bucher - all rights reserved
 //  https://github.com/Sidelobe/HyperBuffer
 
 
@@ -398,7 +398,7 @@ constexpr T sumOfCumulativeProduct(Args... args) noexcept
 //  ╠═╣└┬┘├─┘├┤ ├┬┘  ╠╩╗│ │├┤ ├┤ ├┤ ├┬┘
 //  ╩ ╩ ┴ ┴  └─┘┴└─  ╚═╝└─┘└  └  └─┘┴└─
 //
-//  © 2023 Lorenz Bucher - all rights reserved
+//  © 2023-2027 Lorenz Bucher - all rights reserved
 //  https://github.com/Sidelobe/HyperBuffer
 
 
@@ -468,7 +468,7 @@ constexpr std::array<int, N-1> shaveOffFirstElement(const std::array<int, N>& ar
 //  ╠═╣└┬┘├─┘├┤ ├┬┘  ╠╩╗│ │├┤ ├┤ ├┤ ├┬┘
 //  ╩ ╩ ┴ ┴  └─┘┴└─  ╚═╝└─┘└  └  └─┘┴└─
 //
-//  © 2023 Lorenz Bucher - all rights reserved
+//  © 2023-2027 Lorenz Bucher - all rights reserved
 //  https://github.com/Sidelobe/HyperBuffer
 
 
@@ -597,7 +597,7 @@ private:
 //  ╠═╣└┬┘├─┘├┤ ├┬┘  ╠╩╗│ │├┤ ├┤ ├┤ ├┬┘
 //  ╩ ╩ ┴ ┴  └─┘┴└─  ╚═╝└─┘└  └  └─┘┴└─
 //
-//  © 2023 Lorenz Bucher - all rights reserved
+//  © 2023-2027 Lorenz Bucher - all rights reserved
 //  https://github.com/Sidelobe/HyperBuffer
 
 
