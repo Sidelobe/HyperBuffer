@@ -8,9 +8,12 @@
 
 #pragma once
 
-#include <memory>
+#include <algorithm>
 #include <array>
+#include <memory>
+#include <vector>
 
+#include "CompiletimeMath.hpp"
 #include "TemplateUtils.hpp"
 #include "IntArrayOperations.hpp"
 
@@ -30,19 +33,25 @@ class BufferGeometry
 public:
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
-    explicit BufferGeometry(I... i) noexcept : m_dimensionExtents{i...}
+    explicit BufferGeometry(I... i) : m_dimensionExtents{i...}
     {
         static_assert(sizeof...(I) == N, "Incorrect number of arguments");
+        ASSERT(CompiletimeMath::areAllPositive(i...), "Invalid Dimension extents");
     }
     
     /** Constructor that takes the extents of the dimensions as a std::array */
-    explicit BufferGeometry(const std::array<int, N>& dimensionExtents) noexcept : m_dimensionExtents(dimensionExtents) {}
+    explicit BufferGeometry(const std::array<int, N>& dimensionExtents) :
+        m_dimensionExtents(dimensionExtents)
+    {
+        ASSERT(CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
+    }
     
     /** Constructor that takes the extents of the dimensions as a std::vector */
     explicit BufferGeometry(const std::vector<int>& dimensionExtents)
     {
         ASSERT(dimensionExtents.size() == N, "Incorrect number of dimension extents");
         std::copy(dimensionExtents.begin(), dimensionExtents.end(), m_dimensionExtents.begin());
+        ASSERT(CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
     }
 
     const std::array<int, N>& getDimensionExtents() const noexcept { return m_dimensionExtents; }
