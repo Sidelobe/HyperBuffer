@@ -147,7 +147,7 @@ TEST_CASE("Copy/Move a HyperBuffer with external, flat allocation")
     HyperBufferView<int, N> bufferCopy = buffer;
     verifyBuffer(bufferCopy);
     verifyBuffer(buffer); // original remains untouched
-    REQUIRE(bufferCopy[0] == buffer[0]); // copy points to the same data
+    REQUIRE(&bufferCopy[0][0][0] == &buffer[0][0][0]);   // the copy points to the same data
     REQUIRE(bufferCopy[0][1] == buffer[0][1]);
     REQUIRE(bufferCopy[2][0] == buffer[2][0]);
 
@@ -159,7 +159,7 @@ TEST_CASE("Copy/Move a HyperBuffer with external, flat allocation")
     }
     verifyBuffer(bufferCopyCtor);
     verifyBuffer(buffer); // original remains untouched
-    REQUIRE(bufferCopy[0] == buffer[0]); // copy points to the same data
+    REQUIRE(&bufferCopy[0][0][0] == &buffer[0][0][0]);   // the copy points to the same data
     REQUIRE(bufferCopy[0][1] == buffer[0][1]);
     REQUIRE(bufferCopy[2][0] == buffer[2][0]);
 
@@ -170,7 +170,7 @@ TEST_CASE("Copy/Move a HyperBuffer with external, flat allocation")
         bufferMovedTo = std::move(bufferMovedFrom);
         verifyBuffer(bufferMovedTo);
         //REQUIRE bufferMovedFrom.data() == nullptr -- this cannot be relied upon
-        REQUIRE(bufferMovedTo[0] == buffer[0]); // moved points to the same data
+        REQUIRE(&bufferMovedTo[0][0][0] == &buffer[0][0][0]); // moved points to the same data
         REQUIRE(bufferMovedTo[0][1] == buffer[0][1]);
         REQUIRE(bufferMovedTo[2][0] == buffer[2][0]);
     }
@@ -202,7 +202,7 @@ TEST_CASE("Copy/Move a HyperBuffer with external, flat allocation")
         HyperBufferView<int, N> bufferMovedToCtor(std::move(bufferMovedFrom));
         verifyBuffer(bufferMovedToCtor);
         // REQUIRE bufferMovedFrom.data() == nullptr -- this cannot be relied upon
-        REQUIRE(bufferMovedToCtor[0] == buffer[0]); // moved points to the same data
+        REQUIRE(&bufferMovedToCtor[0][0][0] == &buffer[0][0][0]); // moved points to the same data
         REQUIRE(bufferMovedToCtor[0][1] == buffer[0][1]);
         REQUIRE(bufferMovedToCtor[2][0] == buffer[2][0]);
     }
