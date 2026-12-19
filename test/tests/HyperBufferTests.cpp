@@ -542,6 +542,10 @@ TEST_CASE("HyperBuffer: Sub-Buffer Assignmemt")
     //buffer.at(0,0) = bufferData;
 }
 
+// Turn off clang optimization for this test: the constructed temporaries are unused, so at -O2 and above clang
+// may elide their (observable-to-the-sentinel) heap allocations, and nothing would throw.
+#pragma clang optimize off
+
 TEST_CASE("HyperBuffer: out of memory")
 {
     // this test is mainly here to improve branch coverage by simulating an out-of-memory condition
@@ -574,6 +578,8 @@ TEST_CASE("HyperBuffer: out of memory")
         }
     }
 }
+
+#pragma clang optimize on
 
 // Turn off clang optimization for this test
 #pragma clang optimize off
