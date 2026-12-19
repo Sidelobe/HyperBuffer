@@ -46,14 +46,6 @@ extern "C"
   #define SLB_EXCEPTIONS_DISABLED
 #endif
 
-// GCC
-//  Bug 67371 - Never executed "throw" in constexpr function fails to compile
-//  https://gcc.gnu.org/bugzilla/show_bug.cgi?id=67371
-//  Fixed for GCC 9.
-#if defined(__GNUC__) && (__GNUC__ < 9)
-#   define SLB_GCC_BUG_67371
-#endif
-
 /* these functions are coming in C++17, MSVC already defines them */
 #if (__cplusplus < 201703) && !defined(_MSC_VER)
 namespace std
@@ -81,14 +73,8 @@ namespace Assertions
 
 /**
  * Failure handler: never returns (throws, or aborts if exceptions are disabled).
- *
- * @note: constexpr - to allow its use inside constexpr functions. It is only reached if the assertion fails.
  */
-#ifdef SLB_GCC_BUG_67371
 [[noreturn]] static inline void assertionFailed(const char* conditionAsText, const char* file, int line, const char* message = "")
-#else
-[[noreturn]] static constexpr void assertionFailed(const char* conditionAsText, const char* file, int line, const char* message = "")
-#endif
 {
 #ifdef SLB_EXCEPTIONS_DISABLED
     std::fprintf(stderr, "Assertion failed: %s (%s:%d) %s\n", conditionAsText, file, line, message);
@@ -99,11 +85,7 @@ namespace Assertions
 }
 
 /** Conditional handler, kept for compatibility with direct callers. */
-#ifdef SLB_GCC_BUG_67371 // GCC 8 and earlier bug: constexpr functions that contain a throw fail to compile.
-static inline void handleAssert(const char* conditionAsText, bool condition, const char* file, int line, const char* message = "")
-#else
 static constexpr void handleAssert(const char* conditionAsText, bool condition, const char* file, int line, const char* message = "")
-#endif
 {
     if (condition) {
         return;
