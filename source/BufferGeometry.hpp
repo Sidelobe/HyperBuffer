@@ -109,8 +109,7 @@ public:
     }
     
 private:
-    template<typename T, typename std::enable_if_t<!std::is_pointer<T>::value>* = nullptr>
-    int hookupHigherDimPointers(T** pointerArray, int arrayIndex, int dimIndex) const noexcept
+    int hookupHigherDimPointers(void** pointerArray, int arrayIndex, int dimIndex) const noexcept
     {
         if (dimIndex >= N-2) {
             return arrayIndex; // end recursion
@@ -123,7 +122,7 @@ private:
             int nextDimExtent = m_dimensionExtents[dimIndex + 1];
             int offset = startOfNextDimension + nextDimExtent * index;
             // hook up pointer to element of next dimension
-            pointerArray[arrayIndex + index] = reinterpret_cast<void*>(&pointerArray[offset]);
+            pointerArray[arrayIndex + index] = &pointerArray[offset];
         }
         
         // recursive call to lower-order dimension
