@@ -78,7 +78,7 @@ public:
      * pointers at the supplied data array.
      *
      * @param dataArray an array of T. Size must match result given by getRequiredDataArraySize()
-     * @param pointerArray an array of T*. Size must match result given by getRequiredPointerArraySize()
+     * @param pointerArray an array of pointer-sized slots (void*). Size must match result given by getRequiredPointerArraySize()
      */
     template<typename T, typename std::enable_if_t<!std::is_pointer<T>::value>* = nullptr>
     void hookupPointerArrayToData(T* dataArray, T** pointerArray) const
