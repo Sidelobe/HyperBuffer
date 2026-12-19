@@ -3,7 +3,7 @@
 //  ╠═╣└┬┘├─┘├┤ ├┬┘  ╠╩╗│ │├┤ ├┤ ├┤ ├┬┘
 //  ╩ ╩ ┴ ┴  └─┘┴└─  ╚═╝└─┘└  └  └─┘┴└─
 //
-//  © 2023 Lorenz Bucher - all rights reserved
+//  © 2023-2027 Lorenz Bucher - all rights reserved
 //  https://github.com/Sidelobe/HyperBuffer
 
 #pragma once
@@ -45,9 +45,33 @@ public:
         m_data(m_bufferGeometry.getRequiredDataArraySize()),
         m_pointers(m_bufferGeometry.getRequiredPointerArraySize())
     {
-        ASSERT(CompiletimeMath::areAllPositive(i...), "Invalid Dimension extents");
         m_bufferGeometry.hookupPointerArrayToData(m_data.data(), m_pointers.data());
     }
+    
+    /** Explicit Copy ctor */
+    StoragePolicyOwning(const StoragePolicyOwning& other) :
+        m_bufferGeometry(other.m_bufferGeometry),
+        m_data(other.m_data),
+        m_pointers(other.m_pointers.size())
+    {
+        m_bufferGeometry.hookupPointerArrayToData(m_data.data(), m_pointers.data());
+    }
+    
+    /** Explicit Assignment operator */
+    StoragePolicyOwning& operator=(const StoragePolicyOwning& other)
+    {
+        if (this != &other) {
+            m_bufferGeometry = other.m_bufferGeometry;
+            m_data = other.m_data;                       // no allocation if size is equal
+            m_pointers.resize(other.m_pointers.size());  // no allocation if size is equal
+            m_bufferGeometry.hookupPointerArrayToData(m_data.data(), m_pointers.data());
+        }
+        return *this;
+    }
+
+    StoragePolicyOwning(StoragePolicyOwning&&) noexcept = default;
+    StoragePolicyOwning& operator=(StoragePolicyOwning&&) noexcept = default;
+    ~StoragePolicyOwning() = default;
     
     /** @return a modifiable pointer to a subdimension of the data */
     T* getSubDimData(size_type index) const
@@ -56,7 +80,7 @@ public:
         return getRawData(offset);
     }
 
-    int size(int i) const { ASSERT(i < N); return m_bufferGeometry.getDimensionExtents()[i]; }
+    int size(int i) const { SLB_ASSERT(i >= 0 && i < N, "Dimension index out of range"); return m_bufferGeometry.getDimensionExtents()[i]; }
     const std::array<int, N>& sizes() const noexcept { return m_bufferGeometry.getDimensionExtents(); }
 
     const_pointer_type getDataPointer_Nx() const noexcept { return reinterpret_cast<const_pointer_type>(m_pointers.data()); }
@@ -111,13 +135,12 @@ public:
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
-    StoragePolicyView(T* preAllocatedDataFlat, I... i) :
+    explicit StoragePolicyView(T* preAllocatedDataFlat, I... i) :
         m_bufferGeometry(i...),
         m_externalData(preAllocatedDataFlat),
         m_pointers(m_bufferGeometry.getRequiredPointerArraySize())
     {
-        ASSERT(CompiletimeMath::areAllPositive(i...), "Invalid Dimension extents");
-        ASSERT(m_externalData != nullptr);
+        SLB_ASSERT(m_externalData != nullptr);
         m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
     }
 
@@ -130,6 +153,33 @@ public:
         m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
     }
     
+    /** Explicit Copy ctor */
+    StoragePolicyView(const StoragePolicyView& other) :
+        m_bufferGeometry(other.m_bufferGeometry),
+        m_externalData(other.m_externalData),
+        m_pointers(other.m_pointers.size())
+    {
+        m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
+    }
+    
+    /** Explicit Assignment operator */
+    StoragePolicyView& operator=(const StoragePolicyView& other)
+    {
+        if (this != &other) {
+            m_bufferGeometry = other.m_bufferGeometry;
+            m_externalData = other.m_externalData;
+            m_pointers.resize(other.m_pointers.size());  // no allocation if size is equal
+            
+            m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
+        }
+        return *this;
+    }
+
+    StoragePolicyView(StoragePolicyView&&) noexcept = default;
+    StoragePolicyView& operator=(StoragePolicyView&&) noexcept = default;
+    ~StoragePolicyView() = default;
+    
+    
     /** @return a modifiable pointer to a subdimension of the data */
     T* getSubDimData(size_type index) const
     {
@@ -137,7 +187,7 @@ public:
         return &m_externalData[offset];
     }
     
-    int size(int i) const { ASSERT(i < N); return m_bufferGeometry.getDimensionExtents()[i]; }
+    int size(int i) const { SLB_ASSERT(i >= 0 && i < N, "Dimension index out of range"); return m_bufferGeometry.getDimensionExtents()[i]; }
     const std::array<int, N>& sizes() const noexcept { return m_bufferGeometry.getDimensionExtents(); }
 
     const_pointer_type getDataPointer_Nx() const noexcept { return reinterpret_cast<const_pointer_type>(m_pointers.data()); }
@@ -180,11 +230,12 @@ public:
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
-    StoragePolicyViewNonContiguous(pointer_type preAllocatedData, I... i) :
+    explicit StoragePolicyViewNonContiguous(pointer_type preAllocatedData, I... i) :
         m_dimensionExtents{static_cast<int>(i)...},
         m_externalData(preAllocatedData)
     {
-        ASSERT(CompiletimeMath::areAllPositive(i...), "Invalid Dimension extents");
+        static_assert(sizeof...(I) == N, "Incorrect number of dimension extents");
+        SLB_ASSERT(CompiletimeMath::areAllPositive(i...), "Invalid Dimension extents");
     }
             
     /** Constructor that takes the extents of the dimensions as a std::array */
@@ -192,16 +243,16 @@ public:
         m_dimensionExtents(dimensionExtents),
         m_externalData(preAllocatedData)
     {
-        ASSERT(CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
+        SLB_ASSERT(CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
     }
     
     /** Constructor that takes the extents of the dimensions as a std::vector */
     StoragePolicyViewNonContiguous(pointer_type preAllocatedData, std::vector<int> dimensionExtentsVector) :
         m_externalData(preAllocatedData)
     {
-        ASSERT(dimensionExtentsVector.size() == N, "Incorrect number of dimension extents");
+        SLB_ASSERT(dimensionExtentsVector.size() == N, "Incorrect number of dimension extents");
         std::copy(dimensionExtentsVector.begin(), dimensionExtentsVector.end(), m_dimensionExtents.begin());
-        ASSERT(CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
+        SLB_ASSERT(CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
     }
     
     /** @return a modifiable pointer to a subdimension of the data */
@@ -210,7 +261,7 @@ public:
         return m_externalData[index];
     }
 
-    int size(int i) const { ASSERT(i < N); return m_dimensionExtents[i]; }
+    int size(int i) const { SLB_ASSERT(i >= 0 && i < N, "Dimension index out of range"); return m_dimensionExtents[i]; }
     const std::array<int, N>& sizes() const noexcept { return m_dimensionExtents; }
 
     const_pointer_type getDataPointer_Nx() const noexcept { return m_externalData; }

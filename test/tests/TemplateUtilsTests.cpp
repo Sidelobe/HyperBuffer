@@ -3,7 +3,7 @@
 //  ╠═╣└┬┘├─┘├┤ ├┬┘  ╠╩╗│ │├┤ ├┤ ├┤ ├┬┘
 //  ╩ ╩ ┴ ┴  └─┘┴└─  ╚═╝└─┘└  └  └─┘┴└─
 //
-//  © 2023 Lorenz Bucher - all rights reserved
+//  © 2023-2027 Lorenz Bucher - all rights reserved
 //  https://github.com/Sidelobe/HyperBuffer
 
 #include "TestCommon.hpp"
@@ -22,8 +22,8 @@ using namespace slb;
 
 TEST_CASE("TemplateUtils Assertion Tests")
 {
-    ASSERT(true);
-    REQUIRE_THROWS(ASSERT(false));
+    SLB_ASSERT(true);
+    REQUIRE_THROWS(SLB_ASSERT(false));
 }
 
 TEST_CASE("TemplateUtils VarArgOperations apply() Tests")

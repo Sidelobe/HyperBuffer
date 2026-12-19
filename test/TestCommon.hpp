@@ -3,24 +3,21 @@
 //  ╠═╣└┬┘├─┘├┤ ├┬┘  ╠╩╗│ │├┤ ├┤ ├┤ ├┬┘
 //  ╩ ╩ ┴ ┴  └─┘┴└─  ╚═╝└─┘└  └  └─┘┴└─
 //
-//  © 2023 Lorenz Bucher - all rights reserved
+//  © 2023-2027 Lorenz Bucher - all rights reserved
 //  https://github.com/Sidelobe/HyperBuffer
 
 #pragma once
 
 #include <catch2/catch.hpp>
 
-/* Macro to detect if exceptions are disabled (works on GCC, Clang and MSVC) 3 */
-#ifndef __has_feature
-    #define __has_feature(x) 0
-#endif
-#if !__has_feature(cxx_exceptions) && !defined(__cpp_exceptions) && !defined(__EXCEPTIONS) && !defined(_CPPUNWIND)
-  #define EXCEPTIONS_DISABLED
+/* Detect if exceptions are disabled (works on GCC, Clang and MSVC) */
+#if !defined(__cpp_exceptions) && !defined(__EXCEPTIONS) && !defined(_CPPUNWIND)
+  #define SLB_EXCEPTIONS_DISABLED
 #endif
 
 // When exceptions are disbled, we redefine catch2's REQUIRE_THROWS, so we can compile.
 // Any REQUIRE_THROWS statements in tests will dissappear / do nothing
-#ifdef EXCEPTIONS_DISABLED
+#ifdef SLB_EXCEPTIONS_DISABLED
     #define REQUIRE_THROWS_CATCH2 REQUIRE_THROWS
     #undef REQUIRE_THROWS
     #define REQUIRE_THROWS(...)
@@ -31,6 +28,9 @@
 
 namespace TestCommon
 {
+// Defined separately to make storage escape in optimized test builds; allocation elision is still permitted.
+void observeAllocation(const void* address);
+
 using stl_size_type = typename std::vector<float>::size_type;
 constexpr stl_size_type STL(int i) { return static_cast<stl_size_type>(i); }
 
