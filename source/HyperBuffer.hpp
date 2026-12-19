@@ -131,6 +131,10 @@ private:
         }
     }
     
+    /**
+     * @note The return object is explicitly constant qualified. The view carries no "const T" in its type,
+     * so the const-qualified temporary is the only thing preventing writes
+     */
     const HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy> createSubBuffer(size_type index) const
     {
         SLB_ASSERT(index >= 0 && index < this->size(0), "Index out of range");
