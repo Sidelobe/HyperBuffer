@@ -135,7 +135,7 @@ public:
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
-    StoragePolicyView(T* preAllocatedDataFlat, I... i) :
+    explicit StoragePolicyView(T* preAllocatedDataFlat, I... i) :
         m_bufferGeometry(i...),
         m_externalData(preAllocatedDataFlat),
         m_pointers(m_bufferGeometry.getRequiredPointerArraySize())
@@ -230,7 +230,7 @@ public:
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
-    StoragePolicyViewNonContiguous(pointer_type preAllocatedData, I... i) :
+    explicit StoragePolicyViewNonContiguous(pointer_type preAllocatedData, I... i) :
         m_dimensionExtents{static_cast<int>(i)...},
         m_externalData(preAllocatedData)
     {
