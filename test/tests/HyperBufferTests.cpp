@@ -38,6 +38,13 @@ int** VARNAME[] = { pointerDim1_0, pointerDim1_1, pointerDim1_2 }
 
 using namespace slb;
 
+template<typename Buffer>
+static void observeBufferAllocation(Buffer& buffer)
+{
+    TestCommon::observeAllocation(buffer.data());
+    TestCommon::observeAllocation(buffer[0][0]);
+}
+
 // helper lambda
 static auto fillWith3DSequence = [](auto& buffer)
 {
@@ -542,10 +549,6 @@ TEST_CASE("HyperBuffer: Sub-Buffer Assignmemt")
     //buffer.at(0,0) = bufferData;
 }
 
-// Turn off clang optimization for this test: the constructed temporaries are unused, so at -O2 and above clang
-// may elide their (observable-to-the-sentinel) heap allocations, and nothing would throw.
-#pragma clang optimize off
-
 TEST_CASE("HyperBuffer: out of memory")
 {
     // this test is mainly here to improve branch coverage by simulating an out-of-memory condition
@@ -555,11 +558,17 @@ TEST_CASE("HyperBuffer: out of memory")
     {
         { // fails allocating data
             ScopedMemorySentinel scopedSentinel(100);
-            REQUIRE_THROWS(HyperBuffer<int, 3>(3, 3, 8));
+            REQUIRE_THROWS([&] {
+                HyperBuffer<int, 3> buffer(3, 3, 8);
+                observeBufferAllocation(buffer);
+            }());
         }
         { // succeeds allocating data, fails at pointers
             ScopedMemorySentinel scopedSentinel(300);
-            REQUIRE_THROWS(HyperBuffer<int, 3>(3, 3, 8));
+            REQUIRE_THROWS([&] {
+                HyperBuffer<int, 3> buffer(3, 3, 8);
+                observeBufferAllocation(buffer);
+            }());
         }
     }
     
@@ -567,7 +576,10 @@ TEST_CASE("HyperBuffer: out of memory")
     {
         ScopedMemorySentinel scopedSentinel(32); // allow allocation of 32 bytes only
         std::array<int, 3*3*8> dataRaw1;
-        REQUIRE_THROWS(HyperBufferView<int, 3>(dataRaw1.data(), 3, 3, 8));
+        REQUIRE_THROWS([&] {
+            HyperBufferView<int, 3> buffer(dataRaw1.data(), 3, 3, 8);
+            observeBufferAllocation(buffer);
+        }());
     }
     SECTION("view non-contiguous -- does not allocate")
     {
@@ -575,14 +587,10 @@ TEST_CASE("HyperBuffer: out of memory")
         {
             ScopedMemorySentinel scopedSentinel;
             HyperBufferViewNC<int, 3> buffer(nonContiguousData, 3, 3, 8);
+            observeBufferAllocation(buffer);
         }
     }
 }
-
-#pragma clang optimize on
-
-// Turn off clang optimization for this test
-#pragma clang optimize off
 
 TEST_CASE("HyperBuffer: memory allocation - precise verification")
 {
@@ -601,9 +609,13 @@ TEST_CASE("HyperBuffer: memory allocation - precise verification")
 #endif
         MemorySentinel::setAllocationQuota(dataArraySizeBytes + pointerArraySizeBytes);
         HyperBuffer<int, 3> buffer(bufferGeo.getDimensionExtents());
+        observeBufferAllocation(buffer);
         
         MemorySentinel::setAllocationQuota(dataArraySizeBytes + pointerArraySizeBytes - 1);
-        REQUIRE_THROWS(HyperBuffer<int, 3>(bufferGeo.getDimensionExtents()));
+        REQUIRE_THROWS([&] {
+            HyperBuffer<int, 3> candidate(bufferGeo.getDimensionExtents());
+            observeBufferAllocation(candidate);
+        }());
         sentinel.setArmed(false);
     }
     SECTION("view") {
@@ -615,11 +627,13 @@ TEST_CASE("HyperBuffer: memory allocation - precise verification")
 #endif
         MemorySentinel::setAllocationQuota(pointerArraySizeBytes);
         HyperBufferView<int, 3> buffer(data.data(), bufferGeo.getDimensionExtents());
+        observeBufferAllocation(buffer);
         
         MemorySentinel::setAllocationQuota(pointerArraySizeBytes-1);
-        REQUIRE_THROWS(HyperBufferView<int, 3>(data.data(), bufferGeo.getDimensionExtents()));
+        REQUIRE_THROWS([&] {
+            HyperBufferView<int, 3> candidate(data.data(), bufferGeo.getDimensionExtents());
+            observeBufferAllocation(candidate);
+        }());
         sentinel.setArmed(false);
     }
 }
-
-#pragma clang optimize on
