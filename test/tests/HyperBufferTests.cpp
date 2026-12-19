@@ -315,6 +315,21 @@ TEST_CASE("HyperBuffer use non-primitive data types")
     REQUIRE(myTypeElement.data == std::vector<float>{1.2f, 2.3f, 3.3f});
 }
 
+TEST_CASE("HyperBuffer function-local trivial type (strict aliasing of pointer table)")
+{
+    struct LocalStruct { int i; };
+
+    HyperBuffer<LocalStruct, 3> cube(3, 2, 6);
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 2; ++j)
+            for (int k = 0; k < 6; ++k)
+                cube.at(i, j, k).i = 100*i + 10*j + k;
+
+    REQUIRE(cube.at(0, 0, 1).i == 1);
+    REQUIRE(cube.at(2, 1, 5).i == 215);
+    REQUIRE(cube[1][1][3].i == 113);
+}
+
 TEST_CASE("HyperBuffer const correctness")
 {
     auto verify = [](auto& buffer)
