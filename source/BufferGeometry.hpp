@@ -8,8 +8,9 @@
 
 #pragma once
 
-#include <memory>
 #include <array>
+#include <cstring>
+#include <memory>
 
 #include "TemplateUtils.hpp"
 #include "IntArrayOperations.hpp"
@@ -78,13 +79,20 @@ public:
      * pointers at the supplied data array.
      *
      * @param dataArray an array of T. Size must match result given by getRequiredDataArraySize()
-     * @param pointerArray an array of T*. Size must match result given by getRequiredPointerArraySize()
+     * @param pointerArray an array of pointer-sized slots (void*). Size must match result given by getRequiredPointerArraySize()
      */
     template<typename T, typename std::enable_if_t<!std::is_pointer<T>::value>* = nullptr>
     void hookupPointerArrayToData(T* dataArray, T** pointerArray) const
     {
+        hookupPointerArrayToData(dataArray, reinterpret_cast<void**>(pointerArray));
+    }
+
+    /** Specialization for `void*` pointerArray type */
+    template<typename T, typename std::enable_if_t<!std::is_pointer<T>::value>* = nullptr>
+    void hookupPointerArrayToData(T* dataArray, void** pointerArray) const
+    {
         if (N == 1) {
-            pointerArray[0] = dataArray;
+            storeSlot(pointerArray[0], dataArray);
             return;
         }
         
@@ -97,13 +105,20 @@ public:
         // Hook up pointer that point to data (second lowest-order dimension)
         for (int i=0; i < numDataPointers; ++i) {
             int offsetInDataArray = i * m_dimensionExtents[N-1];
-            pointerArray[dataPointerStartOffset + i] = &dataArray[offsetInDataArray];
+            storeSlot(pointerArray[dataPointerStartOffset + i], &dataArray[offsetInDataArray]);
         }
     }
     
 private:
-    template<typename T, typename std::enable_if_t<!std::is_pointer<T>::value>* = nullptr>
-    int hookupHigherDimPointers(T** pointerArray, int arrayIndex, int dimIndex) const noexcept
+    /** Stores a pointer into a slot via memcpy (avoids strict-aliasing violations) */
+    template<typename P>
+    static void storeSlot(void*& slot, P pointer) noexcept
+    {
+        static_assert(std::is_pointer<P>::value, "Slots can only hold pointers");
+        std::memcpy(&slot, &pointer, sizeof(P));
+    }
+    
+    int hookupHigherDimPointers(void** pointerArray, int arrayIndex, int dimIndex) const noexcept
     {
         if (dimIndex >= N-2) {
             return arrayIndex; // end recursion
@@ -116,7 +131,8 @@ private:
             int nextDimExtent = m_dimensionExtents[dimIndex + 1];
             int offset = startOfNextDimension + nextDimExtent * index;
             // hook up pointer to element of next dimension
-            pointerArray[arrayIndex + index] = reinterpret_cast<T*>(&pointerArray[offset]);
+            void** target = &pointerArray[offset];
+            storeSlot(pointerArray[arrayIndex + index], target);
         }
         
         // recursive call to lower-order dimension
