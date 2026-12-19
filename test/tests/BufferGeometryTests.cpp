@@ -3,7 +3,7 @@
 //  ╠═╣└┬┘├─┘├┤ ├┬┘  ╠╩╗│ │├┤ ├┤ ├┤ ├┬┘
 //  ╩ ╩ ┴ ┴  └─┘┴└─  ╚═╝└─┘└  └  └─┘┴└─
 //
-//  © 2023 Lorenz Bucher - all rights reserved
+//  © 2023-2027 Lorenz Bucher - all rights reserved
 //  https://github.com/Sidelobe/HyperBuffer
 
 #include "TestCommon.hpp"
@@ -205,30 +205,29 @@ TEST_CASE("BufferGeometry Tests")
                                     2, 2, 2, 2, 2, 2, 2, 2,
                                     2, 2, 2, 2, 2, 2, 2, 2);
 
-        std::array<int, N> dims{3};
+        std::array<int, N> dims;
+        dims.fill(3);
         BufferGeometry<N> bufferGeo2(dims);
+        REQUIRE(bufferGeo2.getDimensionExtents() == dims);
+        REQUIRE(bufferGeo.getRequiredPointerArraySize() > 0);
     }
     
-    SECTION("Empty & singleton dimensions") {
+    SECTION("Singleton & invalid dimensions") {
         BufferGeometry<3> bufferGeo(1, 1, 1);
         REQUIRE(bufferGeo.getRequiredDataArraySize() == 1);
         REQUIRE(bufferGeo.getRequiredPointerArraySize() == 2);
 
-        BufferGeometry<4>bufferGeo2(1, 1, 1, 0);
-        REQUIRE(bufferGeo2.getRequiredDataArraySize() == 0);
-        REQUIRE(bufferGeo2.getRequiredPointerArraySize() == 3);
-
         BufferGeometry<1> bufferGeo3(1);
         REQUIRE(bufferGeo3.getRequiredDataArraySize() == 1);
         REQUIRE(bufferGeo3.getRequiredPointerArraySize() == 1);
-        
-        BufferGeometry<1> bufferGeo4(0);
-        REQUIRE(bufferGeo4.getRequiredDataArraySize() == 0);
-        REQUIRE(bufferGeo4.getRequiredPointerArraySize() == 1);
 
-        BufferGeometry<2> bufferGeo5(0, 0);
-        REQUIRE(bufferGeo5.getRequiredDataArraySize() == 0);
-        REQUIRE(bufferGeo5.getRequiredPointerArraySize() == 1);
+        REQUIRE_THROWS(BufferGeometry<4>(1, 1, 1, 0));
+        REQUIRE_THROWS(BufferGeometry<1>(0));
+        REQUIRE_THROWS(BufferGeometry<2>(0, 0));
+        REQUIRE_THROWS(BufferGeometry<2>(2, -1));
+        REQUIRE_THROWS(BufferGeometry<2>(std::array<int, 2>{5, -1}));
+        REQUIRE_THROWS(BufferGeometry<2>(std::vector<int>{5, -1}));
+        REQUIRE_THROWS(BufferGeometry<2>(std::vector<int>{5}));   // wrong count
     }
 
     SECTION("Allocation in Dynamic containers") {
@@ -288,7 +287,7 @@ TEST_CASE("BufferGeometry Tests")
             bufferGeo4.getDataArrayOffsetForHighestOrderSubDim(1);
             bufferGeo5.getDataArrayOffsetForHighestOrderSubDim(1);
 
-            auto e = bufferGeo5.getDimensionExtents(); UNUSED(e);
+            auto e = bufferGeo5.getDimensionExtents(); SLB_UNUSED(e);
            
             float data [CompiletimeMath::product(2, 3, 2, 3, 6)] {0};
             constexpr int pointerDimensions = 4;
@@ -309,7 +308,7 @@ TEST_CASE("BufferGeometry Tests")
         {
             ScopedMemorySentinel sentinel;
             BufferGeometry<4> bufferGeo4MovedTo = std::move(bufferGeo4);
-            UNUSED(bufferGeo4MovedTo);
+            SLB_UNUSED(bufferGeo4MovedTo);
         }
     }
     SECTION("Verify move assignment ctor does not allocate") {
@@ -317,7 +316,7 @@ TEST_CASE("BufferGeometry Tests")
         {
             ScopedMemorySentinel sentinel;
             BufferGeometry<4> bufferGeo4MovedTo(bufferGeo4);
-            UNUSED(bufferGeo4MovedTo);
+            SLB_UNUSED(bufferGeo4MovedTo);
         }
     }
 }

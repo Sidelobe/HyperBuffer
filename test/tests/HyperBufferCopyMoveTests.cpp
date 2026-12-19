@@ -3,7 +3,7 @@
 //  ╠═╣└┬┘├─┘├┤ ├┬┘  ╠╩╗│ │├┤ ├┤ ├┤ ├┬┘
 //  ╩ ╩ ┴ ┴  └─┘┴└─  ╚═╝└─┘└  └  └─┘┴└─
 //
-//  © 2023 Lorenz Bucher - all rights reserved
+//  © 2023-2027 Lorenz Bucher - all rights reserved
 //  https://github.com/Sidelobe/HyperBuffer
 
 #include "TestCommon.hpp"
@@ -59,7 +59,7 @@ TEST_CASE("Copy/Move a HyperBuffer with internal allocation")
     
     // Copy Ctor
     HyperBuffer<int, N> bufferCopyCtor(buffer);
-    verifyBuffer(bufferCopy);
+    verifyBuffer(bufferCopyCtor);
     verifyBuffer(buffer); // original remains untouched
     
     // verify no memory is allocated during copy to buffer with same size
@@ -73,7 +73,7 @@ TEST_CASE("Copy/Move a HyperBuffer with internal allocation")
     std::array<int, 3> dimsSmaller {2, 2, 6};
     HyperBuffer<int, N> bufferCopySmallerSize(dimsSmaller);
     bufferCopySmallerSize = buffer;
-    verifyBuffer(bufferCopy);
+    verifyBuffer(bufferCopySmallerSize);
     verifyBuffer(buffer); // original remains untouched
     
     // Move assignment operator
@@ -147,7 +147,7 @@ TEST_CASE("Copy/Move a HyperBuffer with external, flat allocation")
     HyperBufferView<int, N> bufferCopy = buffer;
     verifyBuffer(bufferCopy);
     verifyBuffer(buffer); // original remains untouched
-    REQUIRE(bufferCopy[0] == buffer[0]); // copy points to the same data
+    REQUIRE(&bufferCopy[0][0][0] == &buffer[0][0][0]);   // the copy points to the same data
     REQUIRE(bufferCopy[0][1] == buffer[0][1]);
     REQUIRE(bufferCopy[2][0] == buffer[2][0]);
 
@@ -159,7 +159,7 @@ TEST_CASE("Copy/Move a HyperBuffer with external, flat allocation")
     }
     verifyBuffer(bufferCopyCtor);
     verifyBuffer(buffer); // original remains untouched
-    REQUIRE(bufferCopy[0] == buffer[0]); // copy points to the same data
+    REQUIRE(&bufferCopy[0][0][0] == &buffer[0][0][0]);   // the copy points to the same data
     REQUIRE(bufferCopy[0][1] == buffer[0][1]);
     REQUIRE(bufferCopy[2][0] == buffer[2][0]);
 
@@ -170,7 +170,7 @@ TEST_CASE("Copy/Move a HyperBuffer with external, flat allocation")
         bufferMovedTo = std::move(bufferMovedFrom);
         verifyBuffer(bufferMovedTo);
         //REQUIRE bufferMovedFrom.data() == nullptr -- this cannot be relied upon
-        REQUIRE(bufferMovedTo[0] == buffer[0]); // moved points to the same data
+        REQUIRE(&bufferMovedTo[0][0][0] == &buffer[0][0][0]); // moved points to the same data
         REQUIRE(bufferMovedTo[0][1] == buffer[0][1]);
         REQUIRE(bufferMovedTo[2][0] == buffer[2][0]);
     }
@@ -202,7 +202,7 @@ TEST_CASE("Copy/Move a HyperBuffer with external, flat allocation")
         HyperBufferView<int, N> bufferMovedToCtor(std::move(bufferMovedFrom));
         verifyBuffer(bufferMovedToCtor);
         // REQUIRE bufferMovedFrom.data() == nullptr -- this cannot be relied upon
-        REQUIRE(bufferMovedToCtor[0] == buffer[0]); // moved points to the same data
+        REQUIRE(&bufferMovedToCtor[0][0][0] == &buffer[0][0][0]); // moved points to the same data
         REQUIRE(bufferMovedToCtor[0][1] == buffer[0][1]);
         REQUIRE(bufferMovedToCtor[2][0] == buffer[2][0]);
     }
@@ -254,7 +254,7 @@ TEST_CASE("Copy/Move a HyperBuffer with external, multi-dimensional allocation")
     {
         ScopedMemorySentinel sentinel;
         HyperBufferViewNC<int, N> bufferCopy = buffer;
-        UNUSED(bufferCopy);
+        SLB_UNUSED(bufferCopy);
     }
     HyperBufferViewNC<int, N> bufferCopy = buffer;
     verifyBuffer(bufferCopy);
@@ -317,9 +317,43 @@ TEST_CASE("Copy/Move a HyperBuffer with external, multi-dimensional allocation")
         {
             ScopedMemorySentinel sentinel;
             HyperBufferViewNC<int, N> bufferMovedCtor(std::move(bufferMovedFrom));
-            UNUSED(bufferMovedCtor);
+            SLB_UNUSED(bufferMovedCtor);
         }
         //REQUIRE bufferMovedFrom.data() != nullptr -- original remains untouched -- NOTE: this cannot be relied upon
     }
 }
 
+TEST_CASE("Copies of owning/view buffers do not alias the source's internal memory")
+{
+    SECTION("Owning: copy ctor") {
+        auto source = std::make_unique<HyperBuffer<int, 3>>(3, 2, 8);
+        (*source)[1][0][5] = 333;
+        HyperBuffer<int, 3> copy(*source);
+        REQUIRE(&copy[1][0][5] != &(*source)[1][0][5]);
+        copy[1][0][5] = 1;
+        REQUIRE((*source)[1][0][5] == 333);
+        source.reset();                    // copy must survive (run with -DASAN=ON)
+        REQUIRE(copy[1][0][5] == 1);
+        copy[2][1][7] = 5;                 // walks the pointer table
+        REQUIRE(copy[2][1][7] == 5);
+    }
+    SECTION("Owning: copy assignment, same size") {
+        auto source = std::make_unique<HyperBuffer<int, 3>>(3, 2, 8);
+        (*source)[1][0][5] = 333;
+        HyperBuffer<int, 3> copy(3, 2, 8);
+        copy = *source;
+        REQUIRE(&copy[1][0][5] != &(*source)[1][0][5]);
+        source.reset();
+        REQUIRE(copy[1][0][5] == 333);
+    }
+    SECTION("View: copy keeps data but owns its own pointer table") {
+        int data[3*2*8] {0};
+        auto source = std::make_unique<HyperBufferView<int, 3>>(data, 3, 2, 8);
+        HyperBufferView<int, 3> copy(*source);
+        REQUIRE(copy.data() != source->data());  // different pointer table
+        REQUIRE(&copy[1][0][5] == &(*source)[1][0][5]);  // same data
+        source.reset();
+        copy[1][0][5] = 7;
+        REQUIRE(data[1*2*8 + 5] == 7);
+    }
+}

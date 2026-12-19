@@ -3,32 +3,27 @@
 //  ╠═╣└┬┘├─┘├┤ ├┬┘  ╠╩╗│ │├┤ ├┤ ├┤ ├┬┘
 //  ╩ ╩ ┴ ┴  └─┘┴└─  ╚═╝└─┘└  └  └─┘┴└─
 //
-//  © 2023 Lorenz Bucher - all rights reserved
+//  © 2023-2027 Lorenz Bucher - all rights reserved
 //  https://github.com/Sidelobe/HyperBuffer
 
 #pragma once
 
 #include <algorithm>
+#include <array>
+#include <cstdio>
 #include <cstdlib>
 #include <sstream>
+#include <stdexcept>
+#include <string>
+#include <tuple>
 #include <type_traits>
+#include <utility>
 
-#define UNUSED(x) (void)x
+#define SLB_UNUSED(x) (void)x
 
-/* Macro to detect if exceptions are disabled (works on GCC, Clang and MSVC) 3 */
-#ifndef __has_feature
-#define __has_feature(x) 0
-#endif
-#if !__has_feature(cxx_exceptions) && !defined(__cpp_exceptions) && !defined(__EXCEPTIONS) && !defined(_CPPUNWIND)
-  #define EXCEPTIONS_DISABLED
-#endif
-
-// GCC
-//  Bug 67371 - Never executed "throw" in constexpr function fails to compile
-//  https://gcc.gnu.org/bugzilla/show_bug.cgi?id=86678
-//  Fixed for GCC 9.
-#if defined(__GNUC__) && (__GNUC__ < 9)
-#   define BUG_67371
+/* Detect if exceptions are disabled (works on GCC, Clang and MSVC) */
+#if !defined(__cpp_exceptions) && !defined(__EXCEPTIONS) && !defined(_CPPUNWIND)
+  #define SLB_EXCEPTIONS_DISABLED
 #endif
 
 /* these functions are coming in C++17, MSVC already defines them */
@@ -47,35 +42,35 @@ namespace slb
 // MARK: - Assertion handling
 namespace Assertions
 {
-#ifndef ASSERT
-    #define ASSERT(condition, ...) Assertions::handleAssert(#condition, condition, __FILE__, __LINE__, ##__VA_ARGS__)
+#ifndef SLB_ASSERT
+    #define SLB_ASSERT(condition, ...) \
+        (static_cast<bool>(condition) ? static_cast<void>(0) \
+            : Assertions::assertionFailed(#condition, __FILE__, __LINE__, ##__VA_ARGS__))
 #endif
-#ifndef ASSERT_ALWAYS
-    #define ASSERT_ALWAYS(...) Assertions::handleAssert("", false, __FILE__, __LINE__, ##__VA_ARGS__)
+#ifndef SLB_ASSERT_ALWAYS
+    #define SLB_ASSERT_ALWAYS(...) Assertions::assertionFailed("", __FILE__, __LINE__, ##__VA_ARGS__)
 #endif
 
 /**
- * Custom assertion handler
- *
- * @note: this assertion handler is constexpr - to allow its use inside constexpr functions.
- * The handler will still be evaluated at runtime, but memory is only allocated IF the assertion is triggered.
+ * Failure handler: never returns (throws, or aborts if exceptions are disabled).
  */
-#ifdef BUG_67371
-static inline void handleAssert(const char* conditionAsText, bool condition, const char* file, int line, const char* message = "")
-#else
-static constexpr void handleAssert(const char* conditionAsText, bool condition, const char* file, int line, const char* message = "")
-#endif
+[[noreturn]] static inline void assertionFailed(const char* conditionAsText, const char* file, int line, const char* message = "")
 {
-    if (condition == true) {
-        return;
-    }
-    
-#ifdef EXCEPTIONS_DISABLED
-    UNUSED(conditionAsText); UNUSED(file); UNUSED(line); UNUSED(message);
-    assert(0 && message);
+#ifdef SLB_EXCEPTIONS_DISABLED
+    std::fprintf(stderr, "Assertion failed: %s (%s:%d) %s\n", conditionAsText, file, line, message);
+    std::abort(); // always terminates, regardless of NDEBUG
 #else
     throw std::runtime_error(std::string("Assertion failed: ") + conditionAsText + " (" + file + ":" + std::to_string(line) + ") " + message);
 #endif
+}
+
+/** Conditional handler, kept for compatibility with direct callers. */
+static constexpr void handleAssert(const char* conditionAsText, bool condition, const char* file, int line, const char* message = "")
+{
+    if (condition) {
+        return;
+    }
+    assertionFailed(conditionAsText, file, line, message);
 }
 } // namespace Assertions
 

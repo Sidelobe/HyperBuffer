@@ -3,12 +3,16 @@
 //  ╠═╣└┬┘├─┘├┤ ├┬┘  ╠╩╗│ │├┤ ├┤ ├┤ ├┬┘
 //  ╩ ╩ ┴ ┴  └─┘┴└─  ╚═╝└─┘└  └  └─┘┴└─
 //
-//  © 2023 Lorenz Bucher - all rights reserved
+//  © 2023-2027 Lorenz Bucher - all rights reserved
 //  https://github.com/Sidelobe/HyperBuffer
 
 #pragma once
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
 #include <type_traits>
+#include <vector>
 
 namespace slb
 {
@@ -29,6 +33,21 @@ constexpr bool areAllPositive(T first, Args... args) noexcept
     return areAllPositive(first) && areAllPositive(args...);
 }
 
+template<typename T, std::size_t N>
+constexpr bool areAllPositive(const std::array<T, N>& values) noexcept
+{
+    for (std::size_t i = 0; i < N; ++i) {
+        if (!areAllPositive(values[i])) { return false; } // scalar base case
+    }
+    return true;
+}
+
+template<typename T, typename Alloc>
+bool areAllPositive(const std::vector<T, Alloc>& values) noexcept
+{
+    return std::all_of(values.begin(), values.end(), [](const T& v) { return areAllPositive(v); });
+}
+
 // MARK: - Sum
 /** Calculate the sum of a given number of args in parameter pack - starting from the given firstSummand (1-based) */
 template<typename... Args, typename T = typename std::common_type_t<Args...>>
@@ -38,7 +57,7 @@ constexpr T sumOverRange(int firstSummand, int numSummands, Args... args) noexce
     numSummands = std::min<int>(numSummands, static_cast<int>(sizeof...(args)) - firstSummand + 1);
     
     T sum {0};
-    T values[] { args... };
+    const std::array<T, sizeof...(args)> values{{ args... }};
     for (int i=firstSummand; i < firstSummand+numSummands; ++i) {
         sum += values[i-1];
     }
@@ -70,7 +89,7 @@ constexpr T productOverRange(int firstFactor, int numFactors, Args... args) noex
     firstFactor = std::max<int>(firstFactor, 1);
     numFactors = std::min<int>(numFactors, static_cast<int>(sizeof...(args)) - firstFactor + 1);
     
-    T values[]{ args... };
+    const std::array<T, sizeof...(args)> values{{ args... }};
     for (int i=firstFactor; i < firstFactor+numFactors; ++i) {
         product *= values[i-1];
     }
@@ -104,7 +123,7 @@ constexpr T sumOfCumulativeProductOverRange(int firstElement, int numElements, A
     numElements = std::min<int>(numElements, static_cast<int>(sizeof...(args)) - firstElement + 1);
     
     T sum{0};
-    T values[]{ args... };
+    const std::array<T, sizeof...(args)> values{{ args... }};
     for (int i=firstElement; i < firstElement+numElements; ++i) {
         T cumulativeProduct{1};
         for (int j=0; j <= i-1; ++j) {
