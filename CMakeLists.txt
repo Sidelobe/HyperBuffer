@@ -29,8 +29,10 @@ project(HyperBuffer
         DESCRIPTION "A header-only C++ data structure to manage multi-dimensional efficiently and safely"
         HOMEPAGE_URL "https://github.com/Sidelobe/Hyperbuffer")
 
-# Set C++ standard to C++14
-set(CMAKE_CXX_STANDARD 14)
+# Default to C++14; CI overrides this with -DCMAKE_CXX_STANDARD
+if(NOT DEFINED CMAKE_CXX_STANDARD)
+    set(CMAKE_CXX_STANDARD 14)
+endif()
 set(CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 

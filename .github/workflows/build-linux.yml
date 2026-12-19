@@ -3,28 +3,86 @@ on:
   workflow_call:
 jobs:
   build:
-    name: Linux, ${{matrix.cxx}}, C++${{matrix.std}}, ${{matrix.build_type}}
+    name: Linux, ${{matrix.name}}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        cxx:
-          - g++-12
-          - g++-14
-        build_type: [Debug, Release]
-        std: [14]
         include:
-          - cxx: g++-12
+          - name: g++-12, C++14, Debug
+            cxx: g++-12
             cc: gcc-12
             other_pkgs: g++-12 gcc-12
-          - cxx: g++-14
+            std: 14
+            build_type: Debug
+            run_tests: true
+          - name: g++-12, C++14, Release
+            cxx: g++-12
+            cc: gcc-12
+            other_pkgs: g++-12 gcc-12
+            std: 14
+            build_type: Release
+            run_tests: true
+          - name: g++-14, C++14, Debug
+            cxx: g++-14
             cc: gcc-14
             other_pkgs: g++-14 gcc-14
-    
+            std: 14
+            build_type: Debug
+            run_tests: true
+          - name: g++-14, C++14, Release
+            cxx: g++-14
+            cc: gcc-14
+            other_pkgs: g++-14 gcc-14
+            std: 14
+            build_type: Release
+            run_tests: true
+          - name: clang++-18, C++14, Debug
+            cxx: clang++-18
+            cc: clang-18
+            other_pkgs: clang-18
+            std: 14
+            build_type: Debug
+            run_tests: true
+          - name: clang++-18, C++14, Release
+            cxx: clang++-18
+            cc: clang-18
+            other_pkgs: clang-18
+            std: 14
+            build_type: Release
+            run_tests: true
+          - name: g++-14, C++14, Debug, ASan and UBSan
+            cxx: g++-14
+            cc: gcc-14
+            other_pkgs: g++-14 gcc-14
+            std: 14
+            build_type: Debug
+            run_tests: true
+            cxxflags: -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
+          - name: g++-16, C++17, Debug, compile only
+            cxx: g++-16
+            cc: gcc-16
+            other_pkgs: g++-16 gcc-16
+            std: 17
+            build_type: Debug
+            run_tests: false
+          - name: g++-16, C++20, Debug, compile only
+            cxx: g++-16
+            cc: gcc-16
+            other_pkgs: g++-16 gcc-16
+            std: 20
+            build_type: Debug
+            run_tests: false
+
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v4
       with:
         submodules: 'true'
+    - name: Add toolchain PPA
+      if: startsWith(matrix.cxx, 'g++-16')
+      run: |
+        sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
+        sudo apt-get update
     - name: Install Toolchain
       run: sudo apt-get install -y ${{matrix.other_pkgs}}
     - name: Setup & Cmake
@@ -41,10 +99,13 @@ jobs:
               -DCMAKE_BUILD_TYPE=${{matrix.build_type}} \
               ../..
         
-    - name: Build & Run Tests
+    - name: Build
+      working-directory: deploy/build
+      run: cmake --build . --parallel 2
+
+    - name: Run Tests
+      if: matrix.run_tests
       env:
         CTEST_OUTPUT_ON_FAILURE: 1
       working-directory: deploy/build
-      run: |
-        cmake --build . --parallel 2
-        ctest --output-on-failure -C ${{ matrix.build_type }} -E Sentinel
+      run: ctest --output-on-failure -C ${{ matrix.build_type }} -E Sentinel
