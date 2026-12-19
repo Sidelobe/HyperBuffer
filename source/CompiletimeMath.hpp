@@ -57,7 +57,7 @@ constexpr T sumOverRange(int firstSummand, int numSummands, Args... args) noexce
     numSummands = std::min<int>(numSummands, static_cast<int>(sizeof...(args)) - firstSummand + 1);
     
     T sum {0};
-    T values[] { args... };
+    const std::array<T, sizeof...(args)> values{{ args... }};
     for (int i=firstSummand; i < firstSummand+numSummands; ++i) {
         sum += values[i-1];
     }
@@ -89,7 +89,7 @@ constexpr T productOverRange(int firstFactor, int numFactors, Args... args) noex
     firstFactor = std::max<int>(firstFactor, 1);
     numFactors = std::min<int>(numFactors, static_cast<int>(sizeof...(args)) - firstFactor + 1);
     
-    T values[]{ args... };
+    const std::array<T, sizeof...(args)> values{{ args... }};
     for (int i=firstFactor; i < firstFactor+numFactors; ++i) {
         product *= values[i-1];
     }
@@ -123,7 +123,7 @@ constexpr T sumOfCumulativeProductOverRange(int firstElement, int numElements, A
     numElements = std::min<int>(numElements, static_cast<int>(sizeof...(args)) - firstElement + 1);
     
     T sum{0};
-    T values[]{ args... };
+    const std::array<T, sizeof...(args)> values{{ args... }};
     for (int i=firstElement; i < firstElement+numElements; ++i) {
         T cumulativeProduct{1};
         for (int j=0; j <= i-1; ++j) {

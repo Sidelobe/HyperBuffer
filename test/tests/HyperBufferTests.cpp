@@ -566,8 +566,8 @@ TEST_CASE("HyperBuffer: out of memory")
     SECTION("view flat")
     {
         ScopedMemorySentinel scopedSentinel(32); // allow allocation of 32 bytes only
-        int dataRaw1 [3*3*8];
-        REQUIRE_THROWS(HyperBufferView<int, 3>(dataRaw1, 3, 3, 8));
+        std::array<int, 3*3*8> dataRaw1;
+        REQUIRE_THROWS(HyperBufferView<int, 3>(dataRaw1.data(), 3, 3, 8));
     }
     SECTION("view non-contiguous -- does not allocate")
     {

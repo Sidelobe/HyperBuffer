@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <array>
+
 #include "HyperBufferStoragePolicies.hpp"
 
 // Macros to restrict a function declaration to certain use cases, e.g. 1-dimensional, higher-dimensional, ...
@@ -123,7 +125,7 @@ private:
     void checkIndices(size_type i0, I... rest) const
     {
         static_assert(sizeof...(I) + 1 == N, "Incorrect number of indices");
-        const int indices[] = { static_cast<int>(i0), static_cast<int>(rest)... };
+        const std::array<int, N> indices{{ static_cast<int>(i0), static_cast<int>(rest)... }};
         for (int d = 0; d < N; ++d) {
             SLB_ASSERT(indices[d] >= 0 && indices[d] < size(d), "Index out of range");
         }
