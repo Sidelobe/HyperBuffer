@@ -3,14 +3,17 @@
 //  ╠═╣└┬┘├─┘├┤ ├┬┘  ╠╩╗│ │├┤ ├┤ ├┤ ├┬┘
 //  ╩ ╩ ┴ ┴  └─┘┴└─  ╚═╝└─┘└  └  └─┘┴└─
 //
-//  © 2023 Lorenz Bucher - all rights reserved
+//  © 2023-2027 Lorenz Bucher - all rights reserved
 //  https://github.com/Sidelobe/HyperBuffer
 
 #pragma once
 
-#include <memory>
+#include <algorithm>
 #include <array>
+#include <memory>
+#include <vector>
 
+#include "CompiletimeMath.hpp"
 #include "TemplateUtils.hpp"
 #include "IntArrayOperations.hpp"
 
@@ -30,19 +33,25 @@ class BufferGeometry
 public:
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
-    explicit BufferGeometry(I... i) noexcept : m_dimensionExtents{i...}
+    explicit BufferGeometry(I... i) : m_dimensionExtents{i...}
     {
         static_assert(sizeof...(I) == N, "Incorrect number of arguments");
+        SLB_ASSERT(CompiletimeMath::areAllPositive(i...), "Invalid Dimension extents");
     }
     
     /** Constructor that takes the extents of the dimensions as a std::array */
-    explicit BufferGeometry(const std::array<int, N>& dimensionExtents) noexcept : m_dimensionExtents(dimensionExtents) {}
+    explicit BufferGeometry(const std::array<int, N>& dimensionExtents) :
+        m_dimensionExtents(dimensionExtents)
+    {
+        SLB_ASSERT(CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
+    }
     
     /** Constructor that takes the extents of the dimensions as a std::vector */
     explicit BufferGeometry(const std::vector<int>& dimensionExtents)
     {
-        ASSERT(dimensionExtents.size() == N, "Incorrect number of dimension extents");
+        SLB_ASSERT(dimensionExtents.size() == N, "Incorrect number of dimension extents");
         std::copy(dimensionExtents.begin(), dimensionExtents.end(), m_dimensionExtents.begin());
+        SLB_ASSERT(CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
     }
 
     const std::array<int, N>& getDimensionExtents() const noexcept { return m_dimensionExtents; }
@@ -68,8 +77,8 @@ public:
     int getDataArrayOffsetForHighestOrderSubDim(int index) const
     {
         const int totalNumDataEntries = getRequiredDataArraySize();
-        ASSERT(index < m_dimensionExtents[0], "Index out of range");
-        ASSERT(totalNumDataEntries % m_dimensionExtents[0] == 0, "Internal error in buffer geometry!");
+        SLB_ASSERT(index >= 0 && index < m_dimensionExtents[0], "Index out of range");
+        SLB_ASSERT(totalNumDataEntries % m_dimensionExtents[0] == 0, "Internal error in buffer geometry!");
         return index * totalNumDataEntries / m_dimensionExtents[0];
     }
     
