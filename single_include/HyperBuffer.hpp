@@ -10,6 +10,7 @@
 
 #pragma once
 
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -306,7 +307,7 @@ constexpr T sumOverRange(int firstSummand, int numSummands, Args... args) noexce
     numSummands = std::min<int>(numSummands, static_cast<int>(sizeof...(args)) - firstSummand + 1);
     
     T sum {0};
-    T values[] { args... };
+    const std::array<T, sizeof...(args)> values{{ args... }};
     for (int i=firstSummand; i < firstSummand+numSummands; ++i) {
         sum += values[i-1];
     }
@@ -338,7 +339,7 @@ constexpr T productOverRange(int firstFactor, int numFactors, Args... args) noex
     firstFactor = std::max<int>(firstFactor, 1);
     numFactors = std::min<int>(numFactors, static_cast<int>(sizeof...(args)) - firstFactor + 1);
     
-    T values[]{ args... };
+    const std::array<T, sizeof...(args)> values{{ args... }};
     for (int i=firstFactor; i < firstFactor+numFactors; ++i) {
         product *= values[i-1];
     }
@@ -372,7 +373,7 @@ constexpr T sumOfCumulativeProductOverRange(int firstElement, int numElements, A
     numElements = std::min<int>(numElements, static_cast<int>(sizeof...(args)) - firstElement + 1);
     
     T sum{0};
-    T values[]{ args... };
+    const std::array<T, sizeof...(args)> values{{ args... }};
     for (int i=firstElement; i < firstElement+numElements; ++i) {
         T cumulativeProduct{1};
         for (int j=0; j <= i-1; ++j) {
@@ -756,7 +757,7 @@ public:
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
-    StoragePolicyView(T* preAllocatedDataFlat, I... i) :
+    explicit StoragePolicyView(T* preAllocatedDataFlat, I... i) :
         m_bufferGeometry(i...),
         m_externalData(preAllocatedDataFlat),
         m_pointers(m_bufferGeometry.getRequiredPointerArraySize())
@@ -851,7 +852,7 @@ public:
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
-    StoragePolicyViewNonContiguous(pointer_type preAllocatedData, I... i) :
+    explicit StoragePolicyViewNonContiguous(pointer_type preAllocatedData, I... i) :
         m_dimensionExtents{static_cast<int>(i)...},
         m_externalData(preAllocatedData)
     {
@@ -1013,12 +1014,16 @@ private:
     void checkIndices(size_type i0, I... rest) const
     {
         static_assert(sizeof...(I) + 1 == N, "Incorrect number of indices");
-        const int indices[] = { static_cast<int>(i0), static_cast<int>(rest)... };
+        const std::array<int, N> indices{{ static_cast<int>(i0), static_cast<int>(rest)... }};
         for (int d = 0; d < N; ++d) {
             SLB_ASSERT(indices[d] >= 0 && indices[d] < size(d), "Index out of range");
         }
     }
     
+    /**
+     * @note The return object is explicitly constant qualified. The view carries no "const T" in its type,
+     * so the const-qualified temporary is the only thing preventing writes
+     */
     const HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy> createSubBuffer(size_type index) const
     {
         SLB_ASSERT(index >= 0 && index < this->size(0), "Index out of range");
