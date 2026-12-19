@@ -108,4 +108,4 @@ jobs:
       env:
         CTEST_OUTPUT_ON_FAILURE: 1
       working-directory: deploy/build
-      run: ctest -C ${{ matrix.build_type }} -E Sentinel
+      run: ctest --output-on-failure -C ${{ matrix.build_type }} -E Sentinel

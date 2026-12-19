@@ -10,11 +10,13 @@
 
 #pragma once
 
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <sstream>
 #include <stdexcept>
@@ -305,7 +307,7 @@ constexpr T sumOverRange(int firstSummand, int numSummands, Args... args) noexce
     numSummands = std::min<int>(numSummands, static_cast<int>(sizeof...(args)) - firstSummand + 1);
     
     T sum {0};
-    T values[] { args... };
+    const std::array<T, sizeof...(args)> values{{ args... }};
     for (int i=firstSummand; i < firstSummand+numSummands; ++i) {
         sum += values[i-1];
     }
@@ -337,7 +339,7 @@ constexpr T productOverRange(int firstFactor, int numFactors, Args... args) noex
     firstFactor = std::max<int>(firstFactor, 1);
     numFactors = std::min<int>(numFactors, static_cast<int>(sizeof...(args)) - firstFactor + 1);
     
-    T values[]{ args... };
+    const std::array<T, sizeof...(args)> values{{ args... }};
     for (int i=firstFactor; i < firstFactor+numFactors; ++i) {
         product *= values[i-1];
     }
@@ -371,7 +373,7 @@ constexpr T sumOfCumulativeProductOverRange(int firstElement, int numElements, A
     numElements = std::min<int>(numElements, static_cast<int>(sizeof...(args)) - firstElement + 1);
     
     T sum{0};
-    T values[]{ args... };
+    const std::array<T, sizeof...(args)> values{{ args... }};
     for (int i=firstElement; i < firstElement+numElements; ++i) {
         T cumulativeProduct{1};
         for (int j=0; j <= i-1; ++j) {
@@ -554,13 +556,20 @@ public:
      * pointers at the supplied data array.
      *
      * @param dataArray an array of T. Size must match result given by getRequiredDataArraySize()
-     * @param pointerArray an array of T*. Size must match result given by getRequiredPointerArraySize()
+     * @param pointerArray an array of pointer-sized slots (void*). Size must match result given by getRequiredPointerArraySize()
      */
     template<typename T, typename std::enable_if_t<!std::is_pointer<T>::value>* = nullptr>
     void hookupPointerArrayToData(T* dataArray, T** pointerArray) const
     {
+        hookupPointerArrayToData(dataArray, reinterpret_cast<void**>(pointerArray));
+    }
+
+    /** Specialization for `void*` pointerArray type */
+    template<typename T, typename std::enable_if_t<!std::is_pointer<T>::value>* = nullptr>
+    void hookupPointerArrayToData(T* dataArray, void** pointerArray) const
+    {
         if (N == 1) {
-            pointerArray[0] = dataArray;
+            storeSlot(pointerArray[0], dataArray);
             return;
         }
         
@@ -573,13 +582,20 @@ public:
         // Hook up pointer that point to data (second lowest-order dimension)
         for (int i=0; i < numDataPointers; ++i) {
             int offsetInDataArray = i * m_dimensionExtents[N-1];
-            pointerArray[dataPointerStartOffset + i] = &dataArray[offsetInDataArray];
+            storeSlot(pointerArray[dataPointerStartOffset + i], &dataArray[offsetInDataArray]);
         }
     }
     
 private:
-    template<typename T, typename std::enable_if_t<!std::is_pointer<T>::value>* = nullptr>
-    int hookupHigherDimPointers(T** pointerArray, int arrayIndex, int dimIndex) const noexcept
+    /** Stores a pointer into a slot via memcpy (avoids strict-aliasing violations) */
+    template<typename P>
+    static void storeSlot(void*& slot, P pointer) noexcept
+    {
+        static_assert(std::is_pointer<P>::value, "Slots can only hold pointers");
+        std::memcpy(&slot, &pointer, sizeof(P));
+    }
+    
+    int hookupHigherDimPointers(void** pointerArray, int arrayIndex, int dimIndex) const noexcept
     {
         if (dimIndex >= N-2) {
             return arrayIndex; // end recursion
@@ -592,7 +608,8 @@ private:
             int nextDimExtent = m_dimensionExtents[dimIndex + 1];
             int offset = startOfNextDimension + nextDimExtent * index;
             // hook up pointer to element of next dimension
-            pointerArray[arrayIndex + index] = reinterpret_cast<T*>(&pointerArray[offset]);
+            void** target = &pointerArray[offset];
+            storeSlot(pointerArray[arrayIndex + index], target);
         }
         
         // recursive call to lower-order dimension
@@ -690,8 +707,8 @@ public:
 
     const_pointer_type getDataPointer_Nx() const noexcept { return reinterpret_cast<const_pointer_type>(m_pointers.data()); }
           pointer_type getDataPointer_Nx()       noexcept { return reinterpret_cast<pointer_type>(m_pointers.data()); }
-              const T* getDataPointer_N1() const noexcept { return *m_pointers.data(); }
-                    T* getDataPointer_N1()       noexcept { return *m_pointers.data(); }
+              const T* getDataPointer_N1() const noexcept { return static_cast<T*>(*m_pointers.data()); }
+                    T* getDataPointer_N1()       noexcept { return static_cast<T*>(*m_pointers.data()); }
 
 private:
     /**
@@ -714,7 +731,7 @@ private:
     std::vector<T> m_data;
     
     /** All but the innermost dimensions consist of pointers only, which are stored in a 1D structure as well */
-    std::vector<T*> m_pointers;
+    std::vector<void*> m_pointers;
 };
 
 
@@ -740,7 +757,7 @@ public:
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
-    StoragePolicyView(T* preAllocatedDataFlat, I... i) :
+    explicit StoragePolicyView(T* preAllocatedDataFlat, I... i) :
         m_bufferGeometry(i...),
         m_externalData(preAllocatedDataFlat),
         m_pointers(m_bufferGeometry.getRequiredPointerArraySize())
@@ -797,8 +814,8 @@ public:
 
     const_pointer_type getDataPointer_Nx() const noexcept { return reinterpret_cast<const_pointer_type>(m_pointers.data()); }
           pointer_type getDataPointer_Nx()       noexcept { return reinterpret_cast<pointer_type>(m_pointers.data()); }
-              const T* getDataPointer_N1() const noexcept { return *m_pointers.data(); }
-                    T* getDataPointer_N1()       noexcept { return *m_pointers.data(); }
+              const T* getDataPointer_N1() const noexcept { return static_cast<T*>(*m_pointers.data()); }
+                    T* getDataPointer_N1()       noexcept { return static_cast<T*>(*m_pointers.data()); }
     
 private:
     /** Handles the geometry (organization) of the data memory, enabling multi-dimensional access to it */
@@ -808,7 +825,7 @@ private:
     T* m_externalData;
     
     /** All but the innermost dimensions consist of pointers only, which are stored in a 1D structure as well */
-    std::vector<T*> m_pointers;
+    std::vector<void*> m_pointers;
 };
 
 // ====================================================================================================================
@@ -835,7 +852,7 @@ public:
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
-    StoragePolicyViewNonContiguous(pointer_type preAllocatedData, I... i) :
+    explicit StoragePolicyViewNonContiguous(pointer_type preAllocatedData, I... i) :
         m_dimensionExtents{static_cast<int>(i)...},
         m_externalData(preAllocatedData)
     {
@@ -997,12 +1014,16 @@ private:
     void checkIndices(size_type i0, I... rest) const
     {
         static_assert(sizeof...(I) + 1 == N, "Incorrect number of indices");
-        const int indices[] = { static_cast<int>(i0), static_cast<int>(rest)... };
+        const std::array<int, N> indices{{ static_cast<int>(i0), static_cast<int>(rest)... }};
         for (int d = 0; d < N; ++d) {
             SLB_ASSERT(indices[d] >= 0 && indices[d] < size(d), "Index out of range");
         }
     }
     
+    /**
+     * @note The return object is explicitly constant qualified. The view carries no "const T" in its type,
+     * so the const-qualified temporary is the only thing preventing writes
+     */
     const HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy> createSubBuffer(size_type index) const
     {
         SLB_ASSERT(index >= 0 && index < this->size(0), "Index out of range");

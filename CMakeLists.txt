@@ -59,7 +59,7 @@ target_compile_features(${PROJECT_NAME} INTERFACE cxx_std_14)
 # TEST TARGET
 set(TEST_NAME "${PROJECT_NAME}Test")
 file(GLOB_RECURSE source_test "test/tests/*.c*")
-file(GLOB main_file "test/main.cpp" "test/TestCommon.hpp")
+file(GLOB main_file "test/main.cpp" "test/TestCommon.[h,c]pp")
 list(APPEND source_test ${main_file})
 add_executable(${TEST_NAME} ${source_test})
 assign_include_dirs_from_sources(${TEST_NAME})

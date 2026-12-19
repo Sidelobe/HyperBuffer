@@ -85,8 +85,8 @@ public:
 
     const_pointer_type getDataPointer_Nx() const noexcept { return reinterpret_cast<const_pointer_type>(m_pointers.data()); }
           pointer_type getDataPointer_Nx()       noexcept { return reinterpret_cast<pointer_type>(m_pointers.data()); }
-              const T* getDataPointer_N1() const noexcept { return *m_pointers.data(); }
-                    T* getDataPointer_N1()       noexcept { return *m_pointers.data(); }
+              const T* getDataPointer_N1() const noexcept { return static_cast<T*>(*m_pointers.data()); }
+                    T* getDataPointer_N1()       noexcept { return static_cast<T*>(*m_pointers.data()); }
 
 private:
     /**
@@ -109,7 +109,7 @@ private:
     std::vector<T> m_data;
     
     /** All but the innermost dimensions consist of pointers only, which are stored in a 1D structure as well */
-    std::vector<T*> m_pointers;
+    std::vector<void*> m_pointers;
 };
 
 
@@ -135,7 +135,7 @@ public:
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
-    StoragePolicyView(T* preAllocatedDataFlat, I... i) :
+    explicit StoragePolicyView(T* preAllocatedDataFlat, I... i) :
         m_bufferGeometry(i...),
         m_externalData(preAllocatedDataFlat),
         m_pointers(m_bufferGeometry.getRequiredPointerArraySize())
@@ -192,8 +192,8 @@ public:
 
     const_pointer_type getDataPointer_Nx() const noexcept { return reinterpret_cast<const_pointer_type>(m_pointers.data()); }
           pointer_type getDataPointer_Nx()       noexcept { return reinterpret_cast<pointer_type>(m_pointers.data()); }
-              const T* getDataPointer_N1() const noexcept { return *m_pointers.data(); }
-                    T* getDataPointer_N1()       noexcept { return *m_pointers.data(); }
+              const T* getDataPointer_N1() const noexcept { return static_cast<T*>(*m_pointers.data()); }
+                    T* getDataPointer_N1()       noexcept { return static_cast<T*>(*m_pointers.data()); }
     
 private:
     /** Handles the geometry (organization) of the data memory, enabling multi-dimensional access to it */
@@ -203,7 +203,7 @@ private:
     T* m_externalData;
     
     /** All but the innermost dimensions consist of pointers only, which are stored in a 1D structure as well */
-    std::vector<T*> m_pointers;
+    std::vector<void*> m_pointers;
 };
 
 // ====================================================================================================================
@@ -230,7 +230,7 @@ public:
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
-    StoragePolicyViewNonContiguous(pointer_type preAllocatedData, I... i) :
+    explicit StoragePolicyViewNonContiguous(pointer_type preAllocatedData, I... i) :
         m_dimensionExtents{static_cast<int>(i)...},
         m_externalData(preAllocatedData)
     {
