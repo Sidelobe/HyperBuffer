@@ -8,8 +8,9 @@
 
 #pragma once
 
-#include <memory>
 #include <array>
+#include <cstring>
+#include <memory>
 
 #include "TemplateUtils.hpp"
 #include "IntArrayOperations.hpp"
