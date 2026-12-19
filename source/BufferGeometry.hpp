@@ -83,6 +83,13 @@ public:
     template<typename T, typename std::enable_if_t<!std::is_pointer<T>::value>* = nullptr>
     void hookupPointerArrayToData(T* dataArray, T** pointerArray) const
     {
+        hookupPointerArrayToData(dataArray, reinterpret_cast<void**>(pointerArray));
+    }
+
+    /** Specialization for `void*` types */
+    template<typename T, typename std::enable_if_t<!std::is_pointer<T>::value>* = nullptr>
+    void hookupPointerArrayToData(T* dataArray, void** pointerArray) const
+    {
         if (N == 1) {
             pointerArray[0] = dataArray;
             return;
@@ -116,7 +123,7 @@ private:
             int nextDimExtent = m_dimensionExtents[dimIndex + 1];
             int offset = startOfNextDimension + nextDimExtent * index;
             // hook up pointer to element of next dimension
-            pointerArray[arrayIndex + index] = reinterpret_cast<T*>(&pointerArray[offset]);
+            pointerArray[arrayIndex + index] = reinterpret_cast<void*>(&pointerArray[offset]);
         }
         
         // recursive call to lower-order dimension
