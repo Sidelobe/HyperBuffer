@@ -28,6 +28,9 @@
 
 namespace TestCommon
 {
+// Defined separately to make storage escape in optimized test builds; allocation elision is still permitted.
+void observeAllocation(const void* address);
+
 using stl_size_type = typename std::vector<float>::size_type;
 constexpr stl_size_type STL(int i) { return static_cast<stl_size_type>(i); }
 
