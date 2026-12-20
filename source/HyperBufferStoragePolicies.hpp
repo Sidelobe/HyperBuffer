@@ -36,6 +36,7 @@ class StoragePolicyOwning
     using const_pointer_type        = typename add_const_pointers_to_type<T, N>::type;
 
 public:
+    static constexpr bool is_flat_storage = true;
     using SubBufferPolicy = StoragePolicyView<T, N-1>; // SubBuffers of an 'owning' are always a 'view' !
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
@@ -82,6 +83,8 @@ public:
 
     int size(int i) const { SLB_ASSERT(i >= 0 && i < N, "Dimension index out of range"); return m_bufferGeometry.getDimensionExtents()[i]; }
     const std::array<int, N>& sizes() const noexcept { return m_bufferGeometry.getDimensionExtents(); }
+    const T* getFlatData() const noexcept { return m_data.data(); }
+          T* getFlatData()       noexcept { return m_data.data(); }
 
     const_pointer_type getDataPointer_Nx() const noexcept { return reinterpret_cast<const_pointer_type>(m_pointers.data()); }
           pointer_type getDataPointer_Nx()       noexcept { return reinterpret_cast<pointer_type>(m_pointers.data()); }
@@ -131,6 +134,7 @@ class StoragePolicyView
     using const_pointer_type        = typename add_const_pointers_to_type<T, N>::type;
     
 public:
+    static constexpr bool is_flat_storage = true;
     using SubBufferPolicy = StoragePolicyView<T, N-1>;
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
@@ -189,6 +193,8 @@ public:
     
     int size(int i) const { SLB_ASSERT(i >= 0 && i < N, "Dimension index out of range"); return m_bufferGeometry.getDimensionExtents()[i]; }
     const std::array<int, N>& sizes() const noexcept { return m_bufferGeometry.getDimensionExtents(); }
+    const T* getFlatData() const noexcept { return m_externalData; }
+          T* getFlatData()       noexcept { return m_externalData; }
 
     const_pointer_type getDataPointer_Nx() const noexcept { return reinterpret_cast<const_pointer_type>(m_pointers.data()); }
           pointer_type getDataPointer_Nx()       noexcept { return reinterpret_cast<pointer_type>(m_pointers.data()); }
@@ -226,6 +232,7 @@ class StoragePolicyViewNonContiguous
     using subdim_pointer_type       = typename remove_pointers_from_type<pointer_type, 1>::type;
     
 public:
+    static constexpr bool is_flat_storage = false;
     using SubBufferPolicy = StoragePolicyViewNonContiguous<T, N-1>;
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */

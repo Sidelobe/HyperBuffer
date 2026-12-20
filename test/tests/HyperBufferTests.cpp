@@ -8,9 +8,16 @@
 
 #include "TestCommon.hpp"
 
-#include <vector>
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <cstddef>
+#include <iterator>
 #include <random>
 #include <numeric>
+#include <type_traits>
+#include <utility>
+#include <vector>
 
 #include "HyperBuffer.hpp"
 #include "MemorySentinel.hpp"
@@ -38,6 +45,37 @@ int** VARNAME[] = { pointerDim1_0, pointerDim1_1, pointerDim1_2 }
 
 using namespace slb;
 
+// MARK: static tests to verify Storage Policies
+template<typename Buffer, typename = void>
+struct HasFlatData : std::false_type {};
+
+template<typename Buffer>
+struct HasFlatData<Buffer, decltype(void(std::declval<Buffer&>().flatData()))> : std::true_type {};
+
+using StorageOwning = HyperBuffer<int, 3>;
+using StorageView = HyperBufferView<int, 3>;
+using StorageViewNC = HyperBufferViewNC<int, 3>;
+struct CustomFlatPolicy : StoragePolicyOwning<int, 3> {
+    static constexpr bool is_flat_storage = true;
+};
+struct CustomNonFlatPolicy : StoragePolicyOwning<int, 3> {
+    static constexpr bool is_flat_storage = false;
+};
+static_assert(HasFlatData<StorageOwning>::value && HasFlatData<StorageView>::value, "Contiguous buffers expose flat data");
+static_assert(!HasFlatData<StorageViewNC>::value && !HasFlatData<HyperBufferViewNC<int, 1>>::value, "NC views do not expose flat data");
+static_assert(HasFlatData<HyperBuffer<int, 3, CustomFlatPolicy>>::value, "Custom flat policies expose flat data");
+static_assert(!HasFlatData<HyperBuffer<int, 3, CustomNonFlatPolicy>>::value, "Custom non-flat policies do not expose flat data");
+static_assert(std::is_same<decltype(std::declval<const StorageOwning&>().flatData()), const int*>::value, "Const flat data");
+static_assert(std::is_same<decltype(std::declval<StorageOwning&>().begin()), StorageOwning::iterator>::value, "Owner iterator");
+static_assert(std::is_same<decltype(std::declval<const StorageView&>().begin()), StorageView::const_iterator>::value, "Const view iterator");
+static_assert(std::is_same<StorageOwning::value_type, int>::value, "Scalar value type");
+static_assert(std::is_same<StorageOwning::size_type, std::size_t>::value, "Container size type");
+static_assert(std::is_same<decltype(std::declval<const StorageOwning&>().elementCount()), int>::value, "Element count type");
+static_assert(std::is_same<StorageOwning::index_type, int>::value, "Signed coordinate type");
+static_assert(std::is_same<decltype(std::declval<const StorageView&>().front()), const int&>::value, "Const front");
+static_assert(std::is_same<decltype(std::declval<const StorageView&>().back()), const int&>::value, "Const back");
+
+// MARK: Helpers
 template<typename Buffer>
 static void observeBufferAllocation(Buffer& buffer)
 {
@@ -45,7 +83,6 @@ static void observeBufferAllocation(Buffer& buffer)
     TestCommon::observeAllocation(buffer[0][0]);
 }
 
-// helper lambda
 static auto fillWith3DSequence = [](auto& buffer)
 {
     int i = 0;
@@ -57,6 +94,8 @@ static auto fillWith3DSequence = [](auto& buffer)
         }
     }
 };
+
+// MARK: - Test Cases
 
 TEST_CASE("HyperBuffer Tests - Construction and Data Access")
 {
@@ -337,6 +376,173 @@ TEST_CASE("HyperBuffer function-local trivial type (strict aliasing of pointer t
     REQUIRE(cube[1][1][3].i == 113);
 }
 
+TEST_CASE("HyperBuffer: dimension extents")
+{
+    auto verify = [](const auto& buffer)
+    {
+        REQUIRE(buffer.size(0) == 2);
+        REQUIRE(buffer.size(1) == 2);
+        REQUIRE(buffer.size(2) == 3);
+        REQUIRE(buffer.sizes() == std::array<int, 3>{2, 2, 3});
+        int count = 0;
+        bool isEmpty = true;
+        {
+            ScopedMemorySentinel sentinel;
+            count = buffer.elementCount();
+            isEmpty = buffer.empty();
+        }
+        REQUIRE(count == 12);
+        REQUIRE_FALSE(isEmpty);
+    };
+
+    SECTION("owning 3D and contiguous view")
+    {
+        HyperBuffer<int, 3> buffer(2, 2, 3);
+        verify(buffer);
+        auto sub = buffer.subView(1);
+        REQUIRE(sub.elementCount() == 6);
+        HyperBufferView<int, 3> view(buffer);
+        verify(view);
+    }
+    SECTION("non-contiguous 3D view")
+    {
+        int a[3] = {}, b[3] = {}, c[3] = {}, d[3] = {};
+        int* plane0[] = {a, b};
+        int* plane1[] = {c, d};
+        int** planes[] = {plane0, plane1};
+        HyperBufferViewNC<int, 3> view(planes, 2, 2, 3);
+        verify(view);
+        auto sub = view.subView(1);
+        REQUIRE(sub.elementCount() == 6);
+    }
+    SECTION("1D variants")
+    {
+        HyperBuffer<int, 1> owner(12);
+        int values[12] = {};
+        HyperBufferView<int, 1> view(values, 12);
+        HyperBufferViewNC<int, 1> nc(values, 12);
+        REQUIRE(owner.elementCount() == 12);
+        REQUIRE(view.elementCount() == 12);
+        REQUIRE(nc.elementCount() == 12);
+        REQUIRE_FALSE(owner.empty());
+        REQUIRE_FALSE(view.empty());
+        REQUIRE_FALSE(nc.empty());
+    }
+    SECTION("maximum element count")
+    {
+        int* unusedRows[] = {nullptr};
+        HyperBufferViewNC<int, 2> maximum(unusedRows, INT_MAX, 1);
+        REQUIRE(maximum.elementCount() == INT_MAX);
+    }
+}
+
+TEST_CASE("HyperBuffer: iterators")
+{
+    auto verify = [](auto& buffer)
+    {
+        int number = 0;
+        for (auto& value : buffer) {
+            value = number;
+            ++number;
+        }
+        const auto& constBuffer = buffer;
+        REQUIRE(std::distance(buffer.begin(), buffer.end()) == 12);
+        REQUIRE(std::distance(constBuffer.begin(), constBuffer.end()) == 12);
+        REQUIRE(std::distance(constBuffer.cbegin(), constBuffer.cend()) == 12);
+        REQUIRE(constBuffer.front() == 0);
+        REQUIRE(constBuffer.back() == 11);
+        buffer.front() = -1;
+        buffer.back() = -2;
+        REQUIRE(constBuffer.front() == -1);
+        REQUIRE(constBuffer.back() == -2);
+
+        int sum = 0;
+        int first = 0;
+        int last = 0;
+        {
+            ScopedMemorySentinel sentinel;
+            buffer.fill(42);
+            for (const auto& value : constBuffer) {
+                sum += value;
+            }
+            first = constBuffer.front();
+            last = constBuffer.back();
+        }
+        REQUIRE(sum == 42 * 12);
+        REQUIRE(first == 42);
+        REQUIRE(last == 42);
+    };
+
+    SECTION("owning 3D and contiguous view")
+    {
+        HyperBuffer<int, 3> buffer(2, 2, 3);
+        verify(buffer);
+        auto sub = buffer.subView(1);
+        sub.fill(8);
+        REQUIRE(buffer.at(1, 0, 0) == 8);
+        REQUIRE(buffer.at(0, 1, 2) == 42);
+        HyperBufferView<int, 3> view(buffer);
+        verify(view);
+    }
+    SECTION("disjoint non-contiguous 3D rows")
+    {
+        int a[3] = {}, b[3] = {}, c[3] = {}, d[3] = {};
+        int* plane0[] = {a, b};
+        int* plane1[] = {c, d};
+        int** planes[] = {plane0, plane1};
+        HyperBufferViewNC<int, 3> view(planes, 2, 2, 3);
+        verify(view);
+        auto sub = view.subView(1);
+        sub.fill(9);
+        REQUIRE(a[0] == 42);
+        REQUIRE(c[0] == 9);
+        REQUIRE(d[2] == 9);
+    }
+    SECTION("1D variants")
+    {
+        HyperBuffer<int, 1> owner(12);
+        int values[12] = {};
+        HyperBufferView<int, 1> view(values, 12);
+        HyperBufferViewNC<int, 1> nc(values, 12);
+        verify(owner);
+        verify(view);
+        verify(nc);
+    }
+}
+
+TEST_CASE("HyperBuffer: flatData()")
+{
+    SECTION("owning 3D and contiguous view")
+    {
+        HyperBuffer<int, 3> buffer(2, 2, 3);
+        buffer.fill(42);
+        buffer[0][0][0] = 8;
+        int* data = buffer.flatData();
+        REQUIRE(data == &buffer[0][0][0]);
+        const auto& constBuffer = buffer;
+        REQUIRE(constBuffer.flatData() == data);
+        std::sort(data, data + buffer.elementCount());
+        REQUIRE(buffer.front() == 8);
+        REQUIRE(buffer.back() == 42);
+
+        HyperBufferView<int, 3> view(buffer);
+        REQUIRE(view.flatData() == data);
+        const auto& constView = view;
+        REQUIRE(constView.flatData() == data);
+        view.front() = 70;
+        std::sort(view.flatData(), view.flatData() + view.elementCount());
+        REQUIRE(view.front() == 42);
+        REQUIRE(view.back() == 70);
+    }
+    SECTION("1D variants")
+    {
+        HyperBuffer<int, 1> owner(12);
+        int values[12] = {};
+        HyperBufferView<int, 1> view(values, 12);
+        REQUIRE(view.flatData() == values);
+        REQUIRE(owner.flatData() == owner.data());
+    }
+}
 TEST_CASE("HyperBuffer const correctness")
 {
     auto verify = [](auto& buffer)
@@ -472,6 +678,21 @@ TEST_CASE("HyperBuffer: sub-buffer construction & at() access")
     }
 }
 
+TEST_CASE("HyperBuffer: Sub-Buffer Assignmemt")
+{
+    HyperBuffer<int, 3> buffer(2, 2, 4);
+    fillWith3DSequence(buffer);
+           
+    HyperBuffer<int, 1> bufferData(4);
+    bufferData[0] = -1;
+    bufferData[1] = -2;
+    bufferData[2] = -3;
+    bufferData[3] = -4;
+    
+    //TODO: Sub-Buffer assigment
+    //buffer.at(0,0) = bufferData;
+}
+
 TEST_CASE("HyperBuffer: at() is bounds-checked and does not allocate")
 {
     auto verify = [](auto& buffer)
@@ -532,21 +753,6 @@ TEST_CASE("HyperBuffer: at() is bounds-checked and does not allocate")
         REQUIRE_THROWS(buffer.size(-1));
         REQUIRE_THROWS(buffer.size(3));
     }
-}
-
-TEST_CASE("HyperBuffer: Sub-Buffer Assignmemt")
-{
-    HyperBuffer<int, 3> buffer(2, 2, 4);
-    fillWith3DSequence(buffer);
-           
-    HyperBuffer<int, 1> bufferData(4);
-    bufferData[0] = -1;
-    bufferData[1] = -2;
-    bufferData[2] = -3;
-    bufferData[3] = -4;
-    
-    //TODO: Sub-Buffer assigment
-    //buffer.at(0,0) = bufferData;
 }
 
 TEST_CASE("HyperBuffer: out of memory")

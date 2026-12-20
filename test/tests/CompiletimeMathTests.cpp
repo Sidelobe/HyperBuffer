@@ -36,6 +36,14 @@ TEST_CASE("CompiletimeMath Tests")
         static_assert(areAllPositive(std::array<int, 3>{1, -2, 3}) == false, "");
         static_assert(areAllPositive(std::array<int, 2>{5, -1}) == false, "");  // lexicographic compare would wrongly pass
     }
+
+    SECTION("containsZero") {
+        static_assert(containsZero(std::array<int, 3>{0, 2, 3}), "");
+        static_assert(containsZero(std::array<int, 3>{1, 0, 3}), "");
+        static_assert(containsZero(std::array<int, 3>{1, 2, 0}), "");
+        static_assert(!containsZero(std::array<int, 3>{1, -2, 3}), "");
+        static_assert(!containsZero(std::array<int, 0>{}), "");
+    }
     
     SECTION("sum") {
         static_assert(sum(1) == 1, "");
