@@ -53,13 +53,13 @@ HyperBuffer is designed as a multi-dimensional counterpart to `std::array` and/o
 | number of dimensions (N) | compile-time            | = 1          | = 1          |
 | extent of dimensions     | construction-time       | compile-time | run-time     |
 
-`HyperBuffer` is thus a non-resizable container like `std::array`, however in contrast, the extent of the dimensions **can** be specified at runtime.
+`HyperBuffer` is thus a non-resizable container like `std::array`, however in contrast, the extent of the dimensions **can** be specified at runtime. Assignment can replace the shape and allocate.
 
 >**Note**: For the time being, dimensions are constrained to be uniform, i.e. each 'slice' in a given dimension has equal length and data type.
 
 Design choices were carefully weighed with the following prime directive in mind: avoid dynamic memory allocation as much as possible. This is crucial in realtime environments with a strict need for deterministic behaviour (e.g. audio processing threads). 
 
-Thanks to the chosen memory model, **dynamic memory allocation happens only during construction**. Furthermore, the entire data and pointer memory is each **allocated in a single call** (cf. documentation in [Design Details](docu/HyperBuffer%20Design%20Details.md)), thereby avoiding memory fragmentation / churn.
+Thanks to the chosen memory model, the entire data and pointer memory is each **allocated in a single call** (cf. documentation in [Design Details](docu/HyperBuffer%20Design%20Details.md)), thereby avoiding memory fragmentation / churn. Construction, assignment, and contiguous `subView()` creation can allocate.
 
 ### Data Storage & Ownership Variants
 
@@ -80,17 +80,25 @@ In addition to information about the geometry (dimensions and extent thereof), t
 | function    | description   | return value       | `HyperBuffer`  | `HyperBufferView` | `HyperBufferViewNC` |
 |-------------|---------------|--------------------|----------------|:---------------:|:--------------:|
 | `.data()` | access the start of highest dimension of the data | raw pointer (e.g. `float***`) | non-allocating | non-allocating  | non-allocating |
-| `operator[.]` | access the N-1 sub-dimension at the given index; can be chained: `h[3][0][6]` | raw pointer  (e.g. `float**`); data value if `N==1` | non-allocating | non-allocating  | non-allocating |
-| `at(...)` | access data in lowest dimension (N arguments) | data value (e.g. `float`) | **allocating** | **allocating**  | non-allocating |
+| `operator[.]` | access the N-1 sub-dimension at the given index; can be chained: `h[3][0][6]` | raw pointer  (e.g. `float**`); data value reference if `N==1` | non-allocating | non-allocating  | non-allocating |
+| `at(...)` | bounds-checked scalar access (N arguments) | data value reference (e.g. `float&`) | non-allocating | non-allocating  | non-allocating |
 | `subView(...)` | access data in any dimension (variable-length argument) | N-x view to the data | **allocating** | **allocating**  | non-allocating |
 
-While `HyperBufferViewNC` never allocates memory under any circumstances, you can see above that the `.at()` and `subView()`accessors allocate dynamic memory for the other variants. This is because a new N-1 `HyperBufferView` is constructed, which allocates memory for the pointers.
+The public `size_type` (`std::size_t`) is used for scalar counts, while `index_type` (`int`) names dimension indices and coordinates, preserving signed bounds checks.
 
 Further guarantees:
 
-* accessing data is always allocation-free
+* accessing data, iteration and `fill()` do not themselves allocate (element operations may allocate)
 * dynamic allocation-free move() semantics
 * (*planned*) alignment of the data (lowest-order/innermost dimension) can be specified ('owning' mode only)
+
+#### Memory Management Considerations for (Sub)Views
+While `HyperBufferViewNC` never allocates memory under any circumstances, you can see above that the `subView()` accessor allocates dynamic memory for the other variants. This is because a new N-1 `HyperBufferView` is constructed, which allocates memory for the pointers, even when the resulting view is one-dimensional.
+
+* Views do not own their scalar data, and non-contiguous views also borrow the external pointer hierarchy. That storage must remain valid while the view is used. 
+* Subviews borrow their backing storage and must not outlive it.
+
+
  
 ### Build Status / Quality Metrics
 
