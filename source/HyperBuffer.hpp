@@ -13,6 +13,7 @@
 #include "HyperBufferStoragePolicies.hpp"
 #include "HyperBufferAccess.hpp"
 #include "HyperBufferIterator.hpp"
+#include "IntArrayOperations.hpp"
 
 // Macros to restrict a function declaration to certain use cases, e.g. 1-dimensional, higher-dimensional, ...
 #define SLB_FOR_N1 template<int M=N, std::enable_if_t<(M==1), int> = 0>
@@ -77,9 +78,14 @@ public:
     template<typename U, int M, class AnotherStoragePolicy, typename std::enable_if_t<!std::is_same<AnotherStoragePolicy, StoragePolicy>::value, int> = 0>
     explicit HyperBuffer(HyperBuffer<U, M, AnotherStoragePolicy>& other) : m_storage(other.m_storage) {}
     
-    // MARK: dimension extents
+    // MARK: dimension extents -- by design, HyperBuffer uses signed types for this
     int size(index_type i) const { return m_storage.size(i); }
     const std::array<int, N>& sizes() const noexcept { return m_storage.sizes(); }
+    int element_count() const
+    {
+        SLB_ASSERT(CompiletimeMath::areAllPositive(sizes()), "Invalid dimension extent");
+        return StdArrayOperations::product(sizes());
+    }
     
     // MARK: flat_data() -- allows accessing multidimensional data as one would a contiguous array
     SLB_FOR_FLAT_STORAGE const T* flat_data() const noexcept { return m_storage.getFlatData(); }

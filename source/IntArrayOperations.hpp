@@ -9,6 +9,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 
 #include "CompiletimeMath.hpp"
 #include "TemplateUtils.hpp"
