@@ -33,6 +33,11 @@ float bufferL[]{ 0.1f, 0.2f, 0.3f };  float bufferR[]{ -0.1f, -0.2f, -0.3f };
 float* stereoBuffer[2] = { bufferL, bufferR };
 HyperBufferViewNC<float, 2> wrapper(stereoBuffer, 2, 3);
 wrapper[0][1] = 0.22f; // access left channel, second sample
+
+wrapper.fill(0.0f);
+for (float& sample : wrapper) {
+    sample += 0.5f; // row-major, last index fastest
+}
 auto count = wrapper.elementCount();          // total scalar elements
 float* contiguous = buffer2D.flatData();      // not available on HyperBufferViewNC
 ```
@@ -86,6 +91,11 @@ In addition to information about the geometry (dimensions and extent thereof), t
 | `operator[.]` | access the N-1 sub-dimension at the given index; can be chained: `h[3][0][6]` | raw pointer  (e.g. `float**`); data value reference if `N==1` | non-allocating | non-allocating  | non-allocating |
 | `at(...)` | bounds-checked scalar access (N arguments) | data value reference (e.g. `float&`) | non-allocating | non-allocating  | non-allocating |
 | `subView(...)` | access data in any dimension (variable-length argument) | N-x view to the data | **allocating** | **allocating**  | non-allocating |
+| `begin()`, `end()`, `cbegin()`, `cend()` | forward iteration over scalars in row-major order | iterator | non-allocating | non-allocating | non-allocating |
+| `elementCount()`, `empty()` | scalar count and whether any extent is zero | count / bool | non-allocating | non-allocating | non-allocating |
+| `front()`, `back()`, `fill(value)` | access endpoints or fill all scalars | reference / void | non-allocating | non-allocating | non-allocating |
+
+The iterators are forward iterators, not random-access iterators; use `flatData()` and `elementCount()` for algorithms such as `std::sort` on contiguous storage. `data()` retains its original pointer-table meaning for dimensions greater than one. The product returned by `elementCount()` must fit in an `int`; overflow is not checked. Valid constructed extents are positive, so valid constructed buffers are non-empty; `front()` and `back()` require a non-empty buffer.
 
 `elementCount()` returns an `int`, while `index_type` (`int`) names dimension indices and coordinates, preserving signed bounds checks.
 
@@ -101,6 +111,7 @@ Further guarantees:
 While `HyperBufferViewNC` never allocates memory under any circumstances, you can see above that the `subView()` accessor allocates dynamic memory for the other variants. This is because a new N-1 `HyperBufferView` is constructed, which allocates memory for the pointers, even when the resulting view is one-dimensional.
 
 * Views do not own their scalar data, and non-contiguous views also borrow the external pointer hierarchy. That storage must remain valid while the view is used. 
+* Iterators reference their buffer or view object and do not extend its lifetime. Destruction, move, or assignment of that object invalidates its iterators; changes to or destruction of backing data or the external pointer hierarchy can also invalidate them. 
 * Subviews borrow their backing storage and must not outlive it.
 
 

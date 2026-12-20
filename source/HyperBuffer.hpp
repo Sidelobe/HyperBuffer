@@ -8,7 +8,11 @@
 
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
+#include <type_traits>
+#include <utility>
 
 #include "HyperBufferStoragePolicies.hpp"
 #include "HyperBufferAccess.hpp"
@@ -43,18 +47,18 @@ namespace slb
 template<typename T, int N, class StoragePolicy = StoragePolicyOwning<T, N>>
 class HyperBuffer
 {
-    using size_type                 = int;
     using multidim_pointer_type       = typename add_pointers_to_type<T, N>::type;
     using multidim_const_pointer_type = typename add_const_pointers_to_type<T, N>::type;
     using subdim_pointer_type         = typename remove_pointers_from_type<multidim_pointer_type, 1>::type;
     using subdim_const_pointer_type   = typename remove_pointers_from_type<multidim_const_pointer_type, 1>::type;
     
 public:
+    using value_type = T;
+    using size_type = std::size_t;
     using index_type = int;
 
     template<bool IsConst>
     using flat_iterator = detail::FlatIterator<T, N, StoragePolicy, IsConst>;
-
     using iterator = flat_iterator<false>;
     using const_iterator = flat_iterator<true>;
 
@@ -90,6 +94,20 @@ public:
 
     bool empty() const noexcept { return CompiletimeMath::containsZero(sizes()); }
     
+    // MARK: iterators
+    const_iterator begin()  const noexcept { return const_iterator(this, false); }
+    const_iterator cbegin() const noexcept { return begin(); }
+          iterator begin()        noexcept { return iterator(this, false); }
+    const_iterator end()    const noexcept { return const_iterator(this, true); }
+    const_iterator cend()   const noexcept { return end(); }
+          iterator end()          noexcept { return iterator(this, true); }
+    
+    const T& front() const { return *begin(); }
+          T& front()       { return *begin(); }
+    const T& back()  const { return detail::elementAtIndices(*this, lastIndices(), std::make_index_sequence<N>{}); }
+          T& back()        { return detail::elementAtIndices(*this, lastIndices(), std::make_index_sequence<N>{}); }
+    
+    void fill(const T& value) { std::fill(begin(), end(), value); }
     
     // MARK: flatData() -- allows accessing multidimensional data as one would a contiguous array
     SLB_FOR_FLAT_STORAGE const T* flatData() const noexcept { return m_storage.getFlatData(); }
