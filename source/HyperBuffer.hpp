@@ -14,6 +14,7 @@
 #include "HyperBufferAccess.hpp"
 #include "HyperBufferIterator.hpp"
 #include "IntArrayOperations.hpp"
+#include "CompiletimeMath.hpp"
 
 // Macros to restrict a function declaration to certain use cases, e.g. 1-dimensional, higher-dimensional, ...
 #define SLB_FOR_N1 template<int M=N, std::enable_if_t<(M==1), int> = 0>
@@ -86,6 +87,9 @@ public:
         SLB_ASSERT(CompiletimeMath::areAllPositive(sizes()), "Invalid dimension extent");
         return StdArrayOperations::product(sizes());
     }
+
+    bool empty() const noexcept { return CompiletimeMath::containsZero(sizes()); }
+    
     
     // MARK: flat_data() -- allows accessing multidimensional data as one would a contiguous array
     SLB_FOR_FLAT_STORAGE const T* flat_data() const noexcept { return m_storage.getFlatData(); }

@@ -48,6 +48,18 @@ bool areAllPositive(const std::vector<T, Alloc>& values) noexcept
     return std::all_of(values.begin(), values.end(), [](const T& v) { return areAllPositive(v); });
 }
 
+/** Returns true if the array contains zero. */
+template<typename T, std::size_t N>
+constexpr bool containsZero(const std::array<T, N>& values) noexcept
+{
+    for (std::size_t i = 0; i < N; ++i) {
+        if (values[i] == T{0}) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // MARK: - Sum
 /** Calculate the sum of a given number of args in parameter pack - starting from the given firstSummand (1-based) */
 template<typename... Args, typename T = typename std::common_type_t<Args...>>
