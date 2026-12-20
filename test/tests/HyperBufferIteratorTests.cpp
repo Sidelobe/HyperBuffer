@@ -83,7 +83,10 @@ TEST_CASE("HyperBufferIterator: flat iteration")
     }
     SECTION("disjoint non-contiguous 3D rows")
     {
-        int a[3] = {}, b[3] = {}, c[3] = {}, d[3] = {};
+        int a[3] = {};
+        int b[3] = {};
+        int c[3] = {};
+        int d[3] = {};
         int* plane0[] = {a, b};
         int* plane1[] = {c, d};
         int** planes[] = {plane0, plane1};

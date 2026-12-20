@@ -55,12 +55,13 @@ struct HasFlatData<Buffer, decltype(void(std::declval<Buffer&>().flatData()))> :
 using StorageOwning = HyperBuffer<int, 3>;
 using StorageView = HyperBufferView<int, 3>;
 using StorageViewNC = HyperBufferViewNC<int, 3>;
-struct CustomFlatPolicy : StoragePolicyOwning<int, 3> {
-    static constexpr bool is_flat_storage = true;
+template<bool IsFlat>
+struct CustomPolicy {
+    static constexpr bool is_flat_storage = IsFlat;
+    using SubBufferPolicy = CustomPolicy;
 };
-struct CustomNonFlatPolicy : StoragePolicyOwning<int, 3> {
-    static constexpr bool is_flat_storage = false;
-};
+using CustomFlatPolicy = CustomPolicy<true>;
+using CustomNonFlatPolicy = CustomPolicy<false>;
 static_assert(HasFlatData<StorageOwning>::value && HasFlatData<StorageView>::value, "Contiguous buffers expose flat data");
 static_assert(!HasFlatData<StorageViewNC>::value && !HasFlatData<HyperBufferViewNC<int, 1>>::value, "NC views do not expose flat data");
 static_assert(HasFlatData<HyperBuffer<int, 3, CustomFlatPolicy>>::value, "Custom flat policies expose flat data");
@@ -406,7 +407,10 @@ TEST_CASE("HyperBuffer: dimension extents")
     }
     SECTION("non-contiguous 3D view")
     {
-        int a[3] = {}, b[3] = {}, c[3] = {}, d[3] = {};
+        int a[3] = {};
+        int b[3] = {};
+        int c[3] = {};
+        int d[3] = {};
         int* plane0[] = {a, b};
         int* plane1[] = {c, d};
         int** planes[] = {plane0, plane1};
@@ -486,7 +490,10 @@ TEST_CASE("HyperBuffer: iterators")
     }
     SECTION("disjoint non-contiguous 3D rows")
     {
-        int a[3] = {}, b[3] = {}, c[3] = {}, d[3] = {};
+        int a[3] = {};
+        int b[3] = {};
+        int c[3] = {};
+        int d[3] = {};
         int* plane0[] = {a, b};
         int* plane1[] = {c, d};
         int** planes[] = {plane0, plane1};
@@ -689,8 +696,7 @@ TEST_CASE("HyperBuffer: Sub-Buffer Assignmemt")
     bufferData[2] = -3;
     bufferData[3] = -4;
     
-    //TODO: Sub-Buffer assigment
-    //buffer.at(0,0) = bufferData;
+    // TODO: Test sub-buffer assignment once it is supported
 }
 
 TEST_CASE("HyperBuffer: at() is bounds-checked and does not allocate")
@@ -782,6 +788,7 @@ TEST_CASE("HyperBuffer: out of memory")
     {
         ScopedMemorySentinel scopedSentinel(32); // allow allocation of 32 bytes only
         std::array<int, 3*3*8> dataRaw1;
+        SLB_UNUSED(dataRaw1);
         REQUIRE_THROWS([&] {
             HyperBufferView<int, 3> buffer(dataRaw1.data(), 3, 3, 8);
             observeBufferAllocation(buffer);

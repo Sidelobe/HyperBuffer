@@ -11,7 +11,16 @@
 ![](https://img.shields.io/badge/C++14-header--only-blue.svg?style=flat&logo=c%2B%2B)
 ![](https://img.shields.io/badge/dependencies-STL_only-blue)
 
-This container was designed to hold dynamically-allocated N-dimensional datasets in memory and provide convenient access to it, while minimizing performance/memory overhead as well as using a single allocation for all the data.
+This container was designed (specifically for C++14) to hold dynamically-allocated N-dimensional datasets in memory and provide convenient access to it, while minimizing performance/memory overhead as well as using a single allocation for all the data.
+
+![](https://img.shields.io/badge/branch-main-blue)
+[![Build & Test HyperBuffer](https://github.com/Sidelobe/HyperBuffer/actions/workflows/workflow.yml/badge.svg)](https://github.com/Sidelobe/HyperBuffer/actions/workflows/workflow.yml)
+
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=Sidelobe_HyperBuffer&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=Sidelobe_MemorySentinel)
+[![Bugs](https://sonarcloud.io/api/project_badges/measure?project=Sidelobe_HyperBuffer&metric=bugs)](https://sonarcloud.io/summary/new_code?id=Sidelobe_HyperBuffer)
+[![Code Smells](https://sonarcloud.io/api/project_badges/measure?project=Sidelobe_HyperBuffer&metric=code_smells)](https://sonarcloud.io/summary/new_code?id=Sidelobe_HyperBuffer)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=Sidelobe_HyperBuffer&metric=coverage)](https://sonarcloud.io/summary/new_code?id=Sidelobe_HyperBuffer)
+[![Duplicated Lines (%)](https://sonarcloud.io/api/project_badges/measure?project=Sidelobe_HyperBuffer&metric=duplicated_lines_density)](https://sonarcloud.io/summary/new_code?id=Sidelobe_HyperBuffer)	
 
 ### Usage Example
 ```cpp
@@ -68,6 +77,8 @@ Design choices were carefully weighed with the following prime directive in mind
 
 Thanks to the chosen memory model, the entire data and pointer memory is each **allocated in a single call** (cf. documentation in [Design Details](docu/HyperBuffer%20Design%20Details.md)), thereby avoiding memory fragmentation / churn. Construction, assignment, and contiguous `subView()` creation can allocate.
 
+> **Portability note:** To keep the pointer table in a single allocation regardless of the number of dimensions, `HyperBuffer` and `HyperBufferView` deliberately rely on behaviour that standard C++ does not guarantee. Our tests exercise this memory layout across the compilers, architectures and build configurations listed above, helping us detect incompatibilities should they arise. **So please run tests with your toolchain before using ;-)**
+
 ### Data Storage & Ownership Variants
 
 `HyperBuffer` comes in 3 incarnations that use different levels of ownership on the data. In multi-dimensional structures, we can differentiate between the memory required to store the pointers.
@@ -114,20 +125,4 @@ While `HyperBufferViewNC` never allocates memory under any circumstances, you ca
 * Iterators reference their buffer or view object and do not extend its lifetime. Destruction, move, or assignment of that object invalidates its iterators; changes to or destruction of backing data or the external pointer hierarchy can also invalidate them. 
 * Subviews borrow their backing storage and must not outlive it.
 
-
- 
-### Build Status / Quality Metrics
-
-![](https://img.shields.io/badge/branch-main-blue)
-[![Build & Test HyperBuffer](https://github.com/Sidelobe/HyperBuffer/actions/workflows/workflow.yml/badge.svg)](https://github.com/Sidelobe/HyperBuffer/actions/workflows/workflow.yml)
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-![](https://img.shields.io/badge/branch-develop-blue)
-[![Build & Test HyperBuffer](https://github.com/Sidelobe/HyperBuffer/actions/workflows/workflow.yml/badge.svg?branch=develop)](https://github.com/Sidelobe/HyperBuffer/actions/workflows/workflow.yml)
-
-[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=Sidelobe_HyperBuffer&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=Sidelobe_MemorySentinel)
-
-[![Bugs](https://sonarcloud.io/api/project_badges/measure?project=Sidelobe_HyperBuffer&metric=bugs)](https://sonarcloud.io/summary/new_code?id=Sidelobe_HyperBuffer)
-[![Code Smells](https://sonarcloud.io/api/project_badges/measure?project=Sidelobe_HyperBuffer&metric=code_smells)](https://sonarcloud.io/summary/new_code?id=Sidelobe_HyperBuffer)
-[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=Sidelobe_HyperBuffer&metric=coverage)](https://sonarcloud.io/summary/new_code?id=Sidelobe_HyperBuffer)
-[![Duplicated Lines (%)](https://sonarcloud.io/api/project_badges/measure?project=Sidelobe_HyperBuffer&metric=duplicated_lines_density)](https://sonarcloud.io/summary/new_code?id=Sidelobe_HyperBuffer)	
 

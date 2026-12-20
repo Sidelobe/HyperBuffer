@@ -76,10 +76,7 @@ TEST_CASE("BufferGeometry Tests")
             REQUIRE(pointers[i] != nullptr);
         }
 
-        float** pointers2D = reinterpret_cast<float**>(pointers);
-        float*** pointers3D = reinterpret_cast<float***>(pointers);
-        REQUIRE(pointers2D[0] == pointers[0]);
-        REQUIRE(pointers2D[1] == pointers[1]);
+        auto pointers3D = reinterpret_cast<float***>(pointers);
         REQUIRE(pointers3D[0][0] == pointers[2]);
         REQUIRE(pointers3D[0][1] == pointers[3]);
         REQUIRE(pointers3D[0][2] == pointers[4]);
@@ -122,10 +119,8 @@ TEST_CASE("BufferGeometry Tests")
             REQUIRE(pointers[i] != nullptr);
         }
 
-        float** pointers2D = reinterpret_cast<float**>(pointers);
-        float*** pointers3D = reinterpret_cast<float***>(pointers);
-        float**** pointers4D = reinterpret_cast<float****>(pointers);
-        REQUIRE(pointers2D[0] == pointers[0]);
+        auto pointers3D = reinterpret_cast<float***>(pointers);
+        auto pointers4D = reinterpret_cast<float****>(pointers);
         REQUIRE(pointers3D[0][0] == pointers[1]);
         REQUIRE(pointers3D[0][1] == pointers[2]);
         REQUIRE(pointers3D[0][2] == pointers[3]);
@@ -169,12 +164,9 @@ TEST_CASE("BufferGeometry Tests")
             REQUIRE(pointers[i] != nullptr);
         }
 
-        float** pointers2D = reinterpret_cast<float**>(pointers);
-        float*** pointers3D = reinterpret_cast<float***>(pointers);
-        float**** pointers4D = reinterpret_cast<float****>(pointers);
-        float***** pointers5D = reinterpret_cast<float*****>(pointers);
-        REQUIRE(pointers2D[0] == pointers[0]);
-        REQUIRE(pointers2D[1] == pointers[1]);
+        auto pointers3D = reinterpret_cast<float***>(pointers);
+        auto pointers4D = reinterpret_cast<float****>(pointers);
+        auto pointers5D = reinterpret_cast<float*****>(pointers);
         REQUIRE(pointers3D[0][0] == pointers[2]);
         REQUIRE(pointers3D[0][2] == pointers[4]);
         REQUIRE(pointers3D[1][2] == pointers[7]);
@@ -258,7 +250,7 @@ TEST_CASE("BufferGeometry Tests")
         REQUIRE((float**)(pointers[1]) == &(pointers[7]));
         
         // Verify pointers to data (lowest-order) dimension
-        float*** pointers3D = reinterpret_cast<float***>(pointers.data());
+        auto pointers3D = reinterpret_cast<float***>(pointers.data());
         const int dataOffsetSubdim0 = bufferGeo.getDataArrayOffsetForHighestOrderSubDim(0);
         REQUIRE(pointers3D[0][0] == &data[dataOffsetSubdim0 + 0]);
         REQUIRE(pointers3D[0][1] == &data[dataOffsetSubdim0 + 6]);
