@@ -44,7 +44,7 @@ decltype(auto) elementAt(P* p, int i, int j, R... rest) noexcept { return elemen
  *      -# 'View': same memory model as 'owning', but without ownership: uses an externally-allocated 1-D data block
  *      -# 'Non-Contiguous View': uses externally-allocated non-contiguously allocated data
  *
- *  - Guarantees: Dynamic memory allocation only during construction and when calling subView()
+ *  - Allocation may occur during construction, assignment, and when calling subView().
  */
 template<typename T, int N, class StoragePolicy = StoragePolicyOwning<T, N>>
 class HyperBuffer
