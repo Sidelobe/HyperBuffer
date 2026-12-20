@@ -33,6 +33,7 @@ float bufferL[]{ 0.1f, 0.2f, 0.3f };  float bufferR[]{ -0.1f, -0.2f, -0.3f };
 float* stereoBuffer[2] = { bufferL, bufferR };
 HyperBufferViewNC<float, 2> wrapper(stereoBuffer, 2, 3);
 wrapper[0][1] = 0.22f; // access left channel, second sample
+float* contiguous = buffer2D.flat_data();      // not available on HyperBufferViewNC
 ```
 
 ### Requirements / Compatibility
@@ -80,11 +81,14 @@ In addition to information about the geometry (dimensions and extent thereof), t
 | function    | description   | return value       | `HyperBuffer`  | `HyperBufferView` | `HyperBufferViewNC` |
 |-------------|---------------|--------------------|----------------|:---------------:|:--------------:|
 | `.data()` | access the start of highest dimension of the data | raw pointer (e.g. `float***`) | non-allocating | non-allocating  | non-allocating |
+| `.flat_data()` | access the first scalar in contiguous storage | scalar pointer | non-allocating | non-allocating | unavailable |
 | `operator[.]` | access the N-1 sub-dimension at the given index; can be chained: `h[3][0][6]` | raw pointer  (e.g. `float**`); data value reference if `N==1` | non-allocating | non-allocating  | non-allocating |
 | `at(...)` | bounds-checked scalar access (N arguments) | data value reference (e.g. `float&`) | non-allocating | non-allocating  | non-allocating |
 | `subView(...)` | access data in any dimension (variable-length argument) | N-x view to the data | **allocating** | **allocating**  | non-allocating |
 
 The public `size_type` (`std::size_t`) is used for scalar counts, while `index_type` (`int`) names dimension indices and coordinates, preserving signed bounds checks.
+
+Storage policies specify whether `flat_data()` is available through their `is_flat_storage` property. A policy that sets it to `true` must provide const and non-const `getFlatData()` accessors.
 
 Further guarantees:
 
