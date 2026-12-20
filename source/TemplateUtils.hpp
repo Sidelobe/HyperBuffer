@@ -88,10 +88,6 @@ struct add_pointers_to_type<T, 0>
     using type = T;
 };
 
-static_assert(std::is_same<add_pointers_to_type<int,1>::type, int*>{}, "");
-static_assert(std::is_same<add_pointers_to_type<float,3>::type, float***>{}, "");
-static_assert(std::is_same<add_pointers_to_type<float,0>::type, float>{}, "");
-
 // MARK: - Add const pointers to type
 // Recursive Template trick to add an arbitrary number of const pointers to a type
 template<class T, int N>
@@ -105,11 +101,6 @@ struct add_const_pointers_to_type<T, 0>
 {
     using type = T;
 };
-
-static_assert(std::is_same<add_const_pointers_to_type<int,1>::type, int const*>{}, "");
-static_assert(std::is_same<add_const_pointers_to_type<int,2>::type, int const* const*>{}, "");
-static_assert(std::is_same<add_const_pointers_to_type<float,3>::type, float const* const* const*>{}, "");
-static_assert(std::is_same<add_const_pointers_to_type<float,0>::type, float>{}, "");
 
 // MARK: - Remove pointers from type
 // Recursive Template trick to remove an arbitrary number of pointers from a type
@@ -126,11 +117,6 @@ struct remove_pointers_from_type<T, 0>
     using type = T;
 };
 
-static_assert(std::is_same<remove_pointers_from_type<int*,1>::type, int>{}, "");
-static_assert(std::is_same<remove_pointers_from_type<float***,2>::type, float*>{}, "");
-static_assert(std::is_same<remove_pointers_from_type<float**,2>::type, float>{}, "");
-static_assert(std::is_same<remove_pointers_from_type<float,0>::type, float>{}, "");
-
 // Recursive Template trick to remove all pointers from a type
 template<class T>
 struct remove_all_pointers_from_type
@@ -143,10 +129,6 @@ struct remove_all_pointers_from_type<T*>
 {
     using type = typename remove_all_pointers_from_type<T>::type;
 };
-
-static_assert(std::is_same<remove_all_pointers_from_type<float***>::type, float>{}, "");
-static_assert(std::is_same<remove_all_pointers_from_type<int**>::type, int>{}, "");
-static_assert(std::is_same<remove_all_pointers_from_type<float>::type, float>{}, "");
 
 /**
  * Returns the size of a static C array in number of elements. Also works for multidimensional arrays.

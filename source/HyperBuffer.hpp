@@ -8,13 +8,22 @@
 
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
+#include <type_traits>
+#include <utility>
 
 #include "HyperBufferStoragePolicies.hpp"
+#include "ElementAccess.hpp"
+#include "HyperBufferIterator.hpp"
+#include "IntArrayOperations.hpp"
+#include "CompiletimeMath.hpp"
 
 // Macros to restrict a function declaration to certain use cases, e.g. 1-dimensional, higher-dimensional, ...
 #define SLB_FOR_N1 template<int M=N, std::enable_if_t<(M==1), int> = 0>
 #define SLB_FOR_NX template<int M=N, std::enable_if_t<(M>1), int> = 0>
+#define SLB_FOR_FLAT_STORAGE template<class P = StoragePolicy, std::enable_if_t<std::is_same<P, StoragePolicy>::value && P::is_flat_storage, int> = 0>
 
 // For N>1 and any number / exactly N-1 variable arguments
 #define SLB_FOR_NX_V template<int M=N, typename... I, std::enable_if_t<(M>1 && sizeof...(I)<M-1), int> = 0>
@@ -22,17 +31,6 @@
 
 namespace slb
 {
-
-namespace detail
-{
-/** Final level of the pointer walk: plain element access */
-template<typename T>
-T& elementAt(T* p, int i) noexcept { return p[i]; }
-
-/** Walks down the pointer hierarchy, one index per level. No allocation, no bounds checks (caller must check). */
-template<typename P, typename... R>
-decltype(auto) elementAt(P* p, int i, int j, R... rest) noexcept { return elementAt(p[i], j, rest...); }
-} // namespace detail
 
 /**
  *  HyperBuffer is a container for dynamically-allocated N-dimensional datasets. The extents of the dimensions have
@@ -44,18 +42,26 @@ decltype(auto) elementAt(P* p, int i, int j, R... rest) noexcept { return elemen
  *      -# 'View': same memory model as 'owning', but without ownership: uses an externally-allocated 1-D data block
  *      -# 'Non-Contiguous View': uses externally-allocated non-contiguously allocated data
  *
- *  - Guarantees: Dynamic memory allocation only during construction and when calling subView()
+ *  - Allocation may occur during construction, assignment, and when calling subView().
  */
 template<typename T, int N, class StoragePolicy = StoragePolicyOwning<T, N>>
 class HyperBuffer
 {
-    using size_type                 = int;
-    using pointer_type              = typename add_pointers_to_type<T, N>::type;
-    using const_pointer_type        = typename add_const_pointers_to_type<T, N>::type;
-    using subdim_pointer_type       = typename remove_pointers_from_type<pointer_type, 1>::type;
-    using subdim_const_pointer_type = typename remove_pointers_from_type<const_pointer_type, 1>::type;
+    using multidim_pointer_type       = typename add_pointers_to_type<T, N>::type;
+    using multidim_const_pointer_type = typename add_const_pointers_to_type<T, N>::type;
+    using subdim_pointer_type         = typename remove_pointers_from_type<multidim_pointer_type, 1>::type;
+    using subdim_const_pointer_type   = typename remove_pointers_from_type<multidim_const_pointer_type, 1>::type;
     
 public:
+    using value_type = T;
+    using size_type = std::size_t;
+    using index_type = int;
+
+    template<bool IsConst>
+    using flat_iterator = detail::FlatIterator<T, N, StoragePolicy, IsConst>;
+    using iterator = flat_iterator<false>;
+    using const_iterator = flat_iterator<true>;
+
     /** Generic Constructor that forwards all arguments to the storage policy constructor */
     template<typename... I>
     explicit HyperBuffer(I... i) : m_storage(i...) {}
@@ -77,65 +83,87 @@ public:
     template<typename U, int M, class AnotherStoragePolicy, typename std::enable_if_t<!std::is_same<AnotherStoragePolicy, StoragePolicy>::value, int> = 0>
     explicit HyperBuffer(HyperBuffer<U, M, AnotherStoragePolicy>& other) : m_storage(other.m_storage) {}
     
-    // MARK: dimension extents
-    int size(int i) const { return m_storage.size(i); }
+    // MARK: dimension extents -- by design, HyperBuffer uses signed types for this
+    int size(index_type i) const { return m_storage.size(i); }
     const std::array<int, N>& sizes() const noexcept { return m_storage.sizes(); }
+    int elementCount() const
+    {
+        SLB_ASSERT(CompiletimeMath::areAllPositive(sizes()), "Invalid dimension extent");
+        return StdArrayOperations::product(sizes());
+    }
+
+    bool empty() const noexcept { return CompiletimeMath::containsZero(sizes()); }
+    
+    // MARK: iterators
+    const_iterator begin()  const noexcept { return const_iterator(this, false); }
+    const_iterator cbegin() const noexcept { return begin(); }
+          iterator begin()        noexcept { return iterator(this, false); }
+    const_iterator end()    const noexcept { return const_iterator(this, true); }
+    const_iterator cend()   const noexcept { return end(); }
+          iterator end()          noexcept { return iterator(this, true); }
+    
+    const T& front() const { return *begin(); }
+          T& front()       { return *begin(); }
+    const T& back()  const { return detail::elementAtIndices(*this, lastIndices(), std::make_index_sequence<N>{}); }
+          T& back()        { return detail::elementAtIndices(*this, lastIndices(), std::make_index_sequence<N>{}); }
+    
+    void fill(const T& value) { std::fill(begin(), end(), value); }
+    
+    // MARK: flatData() -- allows accessing multidimensional data as one would a contiguous array
+    SLB_FOR_FLAT_STORAGE const T* flatData() const noexcept { return m_storage.getFlatData(); }
+    SLB_FOR_FLAT_STORAGE       T* flatData()       noexcept { return m_storage.getFlatData(); }
     
     // MARK: data() -- raw pointer to beginning of underlying storage (pointers or data, depending on dimension)
-    SLB_FOR_NX const_pointer_type data() const noexcept { return m_storage.getDataPointer_Nx(); }
-    SLB_FOR_NX       pointer_type data()       noexcept { return m_storage.getDataPointer_Nx(); }
+    SLB_FOR_NX multidim_const_pointer_type data() const noexcept { return m_storage.getDataPointer_Nx(); }
+    SLB_FOR_NX       multidim_pointer_type data()       noexcept { return m_storage.getDataPointer_Nx(); }
     SLB_FOR_N1           const T* data() const noexcept { return m_storage.getDataPointer_N1(); }
     SLB_FOR_N1                 T* data()       noexcept { return m_storage.getDataPointer_N1(); }
     
     // MARK: operator[] -- raw data/pointer access; returns pointer N>1, reference for N=1
-    SLB_FOR_NX subdim_const_pointer_type operator[] (size_type i) const { return m_storage.getDataPointer_Nx()[i]; }
-    SLB_FOR_NX       subdim_pointer_type operator[] (size_type i)       { return m_storage.getDataPointer_Nx()[i]; }
-    SLB_FOR_N1                  const T& operator[] (size_type i) const { return m_storage.getDataPointer_N1()[i]; }
-    SLB_FOR_N1                        T& operator[] (size_type i)       { return m_storage.getDataPointer_N1()[i]; }
+    SLB_FOR_NX subdim_const_pointer_type operator[] (index_type i) const { return m_storage.getDataPointer_Nx()[i]; }
+    SLB_FOR_NX       subdim_pointer_type operator[] (index_type i)       { return m_storage.getDataPointer_Nx()[i]; }
+    SLB_FOR_N1                  const T& operator[] (index_type i) const { return m_storage.getDataPointer_N1()[i]; }
+    SLB_FOR_N1                        T& operator[] (index_type i)       { return m_storage.getDataPointer_N1()[i]; }
 
     // MARK: at(...) -- Exists only for call with N parameters, returns data. Bounds-checked and allocation-free.
-    SLB_FOR_NX_N const T& at(size_type dn, I... i) const
+    SLB_FOR_NX_N const T& at(index_type dn, I... i) const
     {
-        checkIndices(dn, i...);
-        return detail::elementAt(m_storage.getDataPointer_Nx(), static_cast<int>(dn), static_cast<int>(i)...);
+        detail::checkIndices(sizes(), dn, i...);
+        return detail::elementAt(m_storage.getDataPointer_Nx(), dn, static_cast<int>(i)...);
     }
-    SLB_FOR_NX_N T& at(size_type dn, I... i)
+    SLB_FOR_NX_N T& at(index_type dn, I... i)
     {
-        checkIndices(dn, i...);
-        return detail::elementAt(m_storage.getDataPointer_Nx(), static_cast<int>(dn), static_cast<int>(i)...);
+        detail::checkIndices(sizes(), dn, i...);
+        return detail::elementAt(m_storage.getDataPointer_Nx(), dn, static_cast<int>(i)...);
     }
-    SLB_FOR_N1 const T& at(size_type i) const
+    SLB_FOR_N1 const T& at(index_type i) const
     {
-        checkIndices(i);
+        detail::checkIndices(sizes(), i);
         return m_storage.getDataPointer_N1()[i];
     }
-    SLB_FOR_N1 T& at(size_type i)
+    SLB_FOR_N1 T& at(index_type i)
     {
-        checkIndices(i);
+        detail::checkIndices(sizes(), i);
         return m_storage.getDataPointer_N1()[i];
     }
     
     // MARK: subView(...) -- returns <T,N-1> instance
-    SLB_FOR_NX_V decltype(auto) subView(size_type dn, I... i) const { return createSubBuffer(dn).subView(i...); }
-    SLB_FOR_NX   decltype(auto) subView(size_type dn)         const { return createSubBuffer(dn); }
+    SLB_FOR_NX_V decltype(auto) subView(index_type dn, I... i) const { return createSubBuffer(dn).subView(i...); }
+    SLB_FOR_NX   decltype(auto) subView(index_type dn)         const { return createSubBuffer(dn); }
     
 private:
-    /** Verifies that every index lies within [0, extent) of its dimension. Does not allocate on success. */
-    template<typename... I>
-    void checkIndices(size_type i0, I... rest) const
+    std::array<index_type, N> lastIndices() const noexcept
     {
-        static_assert(sizeof...(I) + 1 == N, "Incorrect number of indices");
-        const std::array<int, N> indices{{ static_cast<int>(i0), static_cast<int>(rest)... }};
-        for (int d = 0; d < N; ++d) {
-            SLB_ASSERT(indices[d] >= 0 && indices[d] < size(d), "Index out of range");
-        }
+        std::array<index_type, N> indices{};
+        for (index_type d = 0; d < N; ++d) indices[d] = sizes()[d] - 1;
+        return indices;
     }
-    
+
     /**
      * @note The return object is explicitly constant qualified. The view carries no "const T" in its type,
      * so the const-qualified temporary is the only thing preventing writes
      */
-    const HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy> createSubBuffer(size_type index) const
+    const HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy> createSubBuffer(index_type index) const
     {
         SLB_ASSERT(index >= 0 && index < this->size(0), "Index out of range");
         auto subViewData = m_storage.getSubDimData(index);
@@ -143,7 +171,7 @@ private:
         return HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy>(subViewData, subViewDims);
     }
     
-    HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy> createSubBuffer(size_type index)
+    HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy> createSubBuffer(index_type index)
     {
         return std::as_const(*this).createSubBuffer(index);
     }
@@ -151,7 +179,6 @@ private:
 private:
     // Allow instances with other template arguments to access private members
     template<typename U, int M, class AnotherStoragePolicy> friend class HyperBuffer;
-    
     StoragePolicy m_storage;
     
 };
