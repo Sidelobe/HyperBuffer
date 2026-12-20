@@ -15,7 +15,7 @@
 #include <type_traits>
 #include <utility>
 
-#include "HyperBufferAccess.hpp"
+#include "ElementAccess.hpp"
 
 namespace slb
 {

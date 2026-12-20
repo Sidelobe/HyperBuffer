@@ -15,7 +15,7 @@
 #include <utility>
 
 #include "HyperBufferStoragePolicies.hpp"
-#include "HyperBufferAccess.hpp"
+#include "ElementAccess.hpp"
 #include "HyperBufferIterator.hpp"
 #include "IntArrayOperations.hpp"
 #include "CompiletimeMath.hpp"
