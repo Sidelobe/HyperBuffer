@@ -975,7 +975,7 @@ namespace detail
 template<typename T, int N, class StoragePolicy, bool IsConst>
 class FlatIterator
 {
-    using buffer_type = typename std::conditional<IsConst, const HyperBuffer<T, N, StoragePolicy>, HyperBuffer<T, N, StoragePolicy>>::type;
+    using buffer_type = std::conditional_t<IsConst, const HyperBuffer<T, N, StoragePolicy>, HyperBuffer<T, N, StoragePolicy>>;
     template<typename, int, class, bool> friend class FlatIterator;
     friend class HyperBuffer<T, N, StoragePolicy>;
 
@@ -992,14 +992,15 @@ public:
     using iterator_category = std::forward_iterator_tag;
     using value_type = T;
     using difference_type = std::ptrdiff_t;
-    using pointer = typename std::conditional<IsConst, const T*, T*>::type;
-    using reference = typename std::conditional<IsConst, const T&, T&>::type;
+    using pointer = std::conditional_t<IsConst, const T*, T*>;
+    using reference = std::conditional_t<IsConst, const T&, T&>;
 
     FlatIterator() = default;
 
     /** Converts a mutable iterator to a const iterator. */
-    template<bool B = IsConst, typename std::enable_if<B, int>::type = 0>
-    FlatIterator(const FlatIterator<T, N, StoragePolicy, false>& other) : m_buffer(other.m_buffer), m_indices(other.m_indices) {}
+    template<bool B = IsConst, std::enable_if_t<B, int> = 0>
+    FlatIterator(const FlatIterator<T, N, StoragePolicy, false>& other) : // NOSONAR: Iterator-to-const-iterator conversion must be implicit.
+        m_buffer(other.m_buffer), m_indices(other.m_indices) {}
 
     // MARK: operators
     reference operator*() const
@@ -1033,19 +1034,26 @@ public:
         return previous;
     }
 
+    // MARK: Hidden friends found by argument-dependent lookup for iterator comparisons.
     template<bool Other>
-    bool operator==(const FlatIterator<T, N, StoragePolicy, Other>& other) const
+    friend bool operator==(const FlatIterator& lhs, const FlatIterator<T, N, StoragePolicy, Other>& rhs)
     {
-        return m_buffer == other.m_buffer && m_indices == other.m_indices;
+        return lhs.equals(rhs);
     }
     
     template<bool Other>
-    bool operator!=(const FlatIterator<T, N, StoragePolicy, Other>& other) const
+    friend bool operator!=(const FlatIterator& lhs, const FlatIterator<T, N, StoragePolicy, Other>& rhs)
     {
-        return !(*this == other);
+        return !(lhs == rhs);
     }
 
 private:
+    template<bool Other>
+    bool equals(const FlatIterator<T, N, StoragePolicy, Other>& other) const
+    {
+        return m_buffer == other.m_buffer && m_indices == other.m_indices;
+    }
+
     buffer_type* m_buffer = nullptr;
     std::array<int, N> m_indices{};
 };
