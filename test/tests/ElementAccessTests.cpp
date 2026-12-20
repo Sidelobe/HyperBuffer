@@ -64,12 +64,14 @@ TEST_CASE("ElementAccess: elementAtIndices")
     REQUIRE(probe.values[1][2] == 42);
 
     const std::array<int, 2> invalid{{2, 0}};
+    SLB_UNUSED(invalid);
     REQUIRE_THROWS(detail::elementAtIndices(probe, invalid, std::make_index_sequence<2>{}));
 }
 
 TEST_CASE("ElementAccess: checkIndices")
 {
     const std::array<int, 3> extents{{2, 3, 4}};
+    SLB_UNUSED(extents);
     REQUIRE_NOTHROW(detail::checkIndices(extents, 0, 2, 3));
     REQUIRE_THROWS(detail::checkIndices(extents, -1, 0, 0));
     REQUIRE_THROWS(detail::checkIndices(extents, 0, -1, 0));

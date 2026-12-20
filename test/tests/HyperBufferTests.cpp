@@ -782,6 +782,7 @@ TEST_CASE("HyperBuffer: out of memory")
     {
         ScopedMemorySentinel scopedSentinel(32); // allow allocation of 32 bytes only
         std::array<int, 3*3*8> dataRaw1;
+        SLB_UNUSED(dataRaw1);
         REQUIRE_THROWS([&] {
             HyperBufferView<int, 3> buffer(dataRaw1.data(), 3, 3, 8);
             observeBufferAllocation(buffer);
