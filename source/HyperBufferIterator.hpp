@@ -30,7 +30,7 @@ namespace detail
 template<typename T, int N, class StoragePolicy, bool IsConst>
 class FlatIterator
 {
-    using buffer_type = typename std::conditional<IsConst, const HyperBuffer<T, N, StoragePolicy>, HyperBuffer<T, N, StoragePolicy>>::type;
+    using buffer_type = std::conditional_t<IsConst, const HyperBuffer<T, N, StoragePolicy>, HyperBuffer<T, N, StoragePolicy>>;
     template<typename, int, class, bool> friend class FlatIterator;
     friend class HyperBuffer<T, N, StoragePolicy>;
 
@@ -47,8 +47,8 @@ public:
     using iterator_category = std::forward_iterator_tag;
     using value_type = T;
     using difference_type = std::ptrdiff_t;
-    using pointer = typename std::conditional<IsConst, const T*, T*>::type;
-    using reference = typename std::conditional<IsConst, const T&, T&>::type;
+    using pointer = std::conditional_t<IsConst, const T*, T*>;
+    using reference = std::conditional_t<IsConst, const T&, T&>;
 
     FlatIterator() = default;
 
