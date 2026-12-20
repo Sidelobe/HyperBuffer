@@ -1,0 +1,59 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check for a stable SemVer tag
+        id: tag
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+            echo "stable=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Ignoring malformed or prerelease tag: $GITHUB_REF_NAME"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.tag.outputs.stable == 'true'
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Check CMake project version
+        if: steps.tag.outputs.stable == 'true'
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import sys
+          from pathlib import Path
+
+          cmake = Path("CMakeLists.txt").read_text(encoding="utf-8")
+          projects = re.findall(
+              r"^[ \t]*project\s*\(\s*HyperBuffer\b([^)]*)\)",
+              cmake, re.IGNORECASE | re.MULTILINE,
+          )
+          if len(projects) != 1:
+              sys.exit("Expected exactly one HyperBuffer project declaration in CMakeLists.txt")
+          versions = re.findall(r"\bVERSION\s+([^\s)]+)", projects[0], re.IGNORECASE)
+          if len(versions) != 1:
+              sys.exit("Expected exactly one VERSION in the HyperBuffer project declaration")
+          tag_version = os.environ["GITHUB_REF_NAME"][1:]
+          if tag_version != versions[0]:
+              sys.exit(f"Tag version {tag_version} does not match CMake project version {versions[0]}")
+          PY
+
+      - name: Create GitHub Release
+        if: steps.tag.outputs.stable == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
