@@ -77,6 +77,8 @@ Design choices were carefully weighed with the following prime directive in mind
 
 Thanks to the chosen memory model, the entire data and pointer memory is each **allocated in a single call** (cf. documentation in [Design Details](docu/HyperBuffer%20Design%20Details.md)), thereby avoiding memory fragmentation / churn. Construction, assignment, and contiguous `subView()` creation can allocate.
 
+> **Portability note:** To keep the pointer table in a single allocation regardless of the number of dimensions, `HyperBuffer` and `HyperBufferView` deliberately rely on behaviour that standard C++ does not guarantee. Our tests exercise this memory layout across the compilers, architectures and build configurations listed above, helping us detect incompatibilities should they arise. **So please run tests with your toolchain before using ;-)**
+
 ### Data Storage & Ownership Variants
 
 `HyperBuffer` comes in 3 incarnations that use different levels of ownership on the data. In multi-dimensional structures, we can differentiate between the memory required to store the pointers.
