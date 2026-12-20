@@ -82,7 +82,7 @@ public:
     // MARK: dimension extents -- by design, HyperBuffer uses signed types for this
     int size(index_type i) const { return m_storage.size(i); }
     const std::array<int, N>& sizes() const noexcept { return m_storage.sizes(); }
-    int element_count() const
+    int elementCount() const
     {
         SLB_ASSERT(CompiletimeMath::areAllPositive(sizes()), "Invalid dimension extent");
         return StdArrayOperations::product(sizes());
@@ -91,9 +91,9 @@ public:
     bool empty() const noexcept { return CompiletimeMath::containsZero(sizes()); }
     
     
-    // MARK: flat_data() -- allows accessing multidimensional data as one would a contiguous array
-    SLB_FOR_FLAT_STORAGE const T* flat_data() const noexcept { return m_storage.getFlatData(); }
-    SLB_FOR_FLAT_STORAGE       T* flat_data()       noexcept { return m_storage.getFlatData(); }
+    // MARK: flatData() -- allows accessing multidimensional data as one would a contiguous array
+    SLB_FOR_FLAT_STORAGE const T* flatData() const noexcept { return m_storage.getFlatData(); }
+    SLB_FOR_FLAT_STORAGE       T* flatData()       noexcept { return m_storage.getFlatData(); }
     
     // MARK: data() -- raw pointer to beginning of underlying storage (pointers or data, depending on dimension)
     SLB_FOR_NX multidim_const_pointer_type data() const noexcept { return m_storage.getDataPointer_Nx(); }
