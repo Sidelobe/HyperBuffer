@@ -53,8 +53,9 @@ public:
     FlatIterator() = default;
 
     /** Converts a mutable iterator to a const iterator. */
-    template<bool B = IsConst, typename std::enable_if<B, int>::type = 0>
-    FlatIterator(const FlatIterator<T, N, StoragePolicy, false>& other) : m_buffer(other.m_buffer), m_indices(other.m_indices) {}
+    template<bool B = IsConst, std::enable_if_t<B, int> = 0>
+    FlatIterator(const FlatIterator<T, N, StoragePolicy, false>& other) : // NOSONAR: Iterator-to-const-iterator conversion must be implicit.
+        m_buffer(other.m_buffer), m_indices(other.m_indices) {}
 
     // MARK: operators
     reference operator*() const
