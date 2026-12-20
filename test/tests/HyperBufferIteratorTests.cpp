@@ -48,7 +48,13 @@ static void verifyIterator(Buffer& buffer)
     typename Buffer::const_iterator constFirst = first;
     REQUIRE(first == constFirst);
     REQUIRE(constFirst == first);
+    REQUIRE_FALSE(first != constFirst);
+    REQUIRE_FALSE(constFirst != first);
     auto previous = first++;
+    REQUIRE(first != constFirst);
+    REQUIRE(constFirst != first);
+    REQUIRE_FALSE(first == constFirst);
+    REQUIRE_FALSE(constFirst == first);
     REQUIRE(*previous == -1);
     REQUIRE(*first == 1);
     auto copy = first;

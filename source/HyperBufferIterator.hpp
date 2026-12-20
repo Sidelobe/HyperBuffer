@@ -89,19 +89,26 @@ public:
         return previous;
     }
 
+    // MARK: Hidden friends found by argument-dependent lookup for iterator comparisons.
     template<bool Other>
-    bool operator==(const FlatIterator<T, N, StoragePolicy, Other>& other) const
+    friend bool operator==(const FlatIterator& lhs, const FlatIterator<T, N, StoragePolicy, Other>& rhs)
     {
-        return m_buffer == other.m_buffer && m_indices == other.m_indices;
+        return lhs.equals(rhs);
     }
     
     template<bool Other>
-    bool operator!=(const FlatIterator<T, N, StoragePolicy, Other>& other) const
+    friend bool operator!=(const FlatIterator& lhs, const FlatIterator<T, N, StoragePolicy, Other>& rhs)
     {
-        return !(*this == other);
+        return !(lhs == rhs);
     }
 
 private:
+    template<bool Other>
+    bool equals(const FlatIterator<T, N, StoragePolicy, Other>& other) const
+    {
+        return m_buffer == other.m_buffer && m_indices == other.m_indices;
+    }
+
     buffer_type* m_buffer = nullptr;
     std::array<int, N> m_indices{};
 };
