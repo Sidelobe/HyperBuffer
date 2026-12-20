@@ -25,7 +25,7 @@ endfunction()
 ##############################
 #### MAIN
 project(HyperBuffer
-        VERSION 1.0.0
+        VERSION 1.1.0
         DESCRIPTION "A header-only C++ data structure to manage multi-dimensional efficiently and safely"
         HOMEPAGE_URL "https://github.com/Sidelobe/Hyperbuffer")
 

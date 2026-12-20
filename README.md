@@ -47,7 +47,7 @@ wrapper.fill(0.0f);
 for (float& sample : wrapper) {
     sample += 0.5f; // row-major, last index fastest
 }
-auto count = wrapper.elementCount();          // total scalar elements
+auto count = wrapper.elementCount();          // total number elements over all dims
 float* contiguous = buffer2D.flatData();      // not available on HyperBufferViewNC
 ```
 
@@ -98,7 +98,7 @@ In addition to information about the geometry (dimensions and extent thereof), t
 | function    | description   | return value       | `HyperBuffer`  | `HyperBufferView` | `HyperBufferViewNC` |
 |-------------|---------------|--------------------|----------------|:---------------:|:--------------:|
 | `.data()` | access the start of highest dimension of the data | raw pointer (e.g. `float***`) | non-allocating | non-allocating  | non-allocating |
-| `.flatData()` | access the first scalar in contiguous storage | scalar pointer | non-allocating | non-allocating | unavailable |
+| `.flatData()` | access the first data element in contiguous storage (if available) | pointer to 1D data | non-allocating | non-allocating | unavailable |
 | `operator[.]` | access the N-1 sub-dimension at the given index; can be chained: `h[3][0][6]` | raw pointer  (e.g. `float**`); data value reference if `N==1` | non-allocating | non-allocating  | non-allocating |
 | `at(...)` | bounds-checked scalar access (N arguments) | data value reference (e.g. `float&`) | non-allocating | non-allocating  | non-allocating |
 | `subView(...)` | access data in any dimension (variable-length argument) | N-x view to the data | **allocating** | **allocating**  | non-allocating |
