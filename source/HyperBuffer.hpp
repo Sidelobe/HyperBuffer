@@ -42,10 +42,10 @@ template<typename T, int N, class StoragePolicy = StoragePolicyOwning<T, N>>
 class HyperBuffer
 {
     using size_type                 = int;
-    using pointer_type              = typename add_pointers_to_type<T, N>::type;
-    using const_pointer_type        = typename add_const_pointers_to_type<T, N>::type;
-    using subdim_pointer_type       = typename remove_pointers_from_type<pointer_type, 1>::type;
-    using subdim_const_pointer_type = typename remove_pointers_from_type<const_pointer_type, 1>::type;
+    using multidim_pointer_type       = typename add_pointers_to_type<T, N>::type;
+    using multidim_const_pointer_type = typename add_const_pointers_to_type<T, N>::type;
+    using subdim_pointer_type         = typename remove_pointers_from_type<multidim_pointer_type, 1>::type;
+    using subdim_const_pointer_type   = typename remove_pointers_from_type<multidim_const_pointer_type, 1>::type;
     
 public:
     using index_type = int;
@@ -86,8 +86,8 @@ public:
     SLB_FOR_FLAT_STORAGE       T* flat_data()       noexcept { return m_storage.getFlatData(); }
     
     // MARK: data() -- raw pointer to beginning of underlying storage (pointers or data, depending on dimension)
-    SLB_FOR_NX const_pointer_type data() const noexcept { return m_storage.getDataPointer_Nx(); }
-    SLB_FOR_NX       pointer_type data()       noexcept { return m_storage.getDataPointer_Nx(); }
+    SLB_FOR_NX multidim_const_pointer_type data() const noexcept { return m_storage.getDataPointer_Nx(); }
+    SLB_FOR_NX       multidim_pointer_type data()       noexcept { return m_storage.getDataPointer_Nx(); }
     SLB_FOR_N1           const T* data() const noexcept { return m_storage.getDataPointer_N1(); }
     SLB_FOR_N1                 T* data()       noexcept { return m_storage.getDataPointer_N1(); }
     
