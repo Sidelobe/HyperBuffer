@@ -31,6 +31,9 @@ template<typename T, int N> class StoragePolicyView; // forward declaration
 template<typename T, int N>
 class StoragePolicyOwning
 {
+    static_assert(is_valid_element_type<T>::value,
+                  "HyperBuffer element type must be trivially copyable, default-constructible and trivially destructible");
+
     using size_type                 = int;
     using pointer_type              = typename add_pointers_to_type<T, N>::type;
     using const_pointer_type        = typename add_const_pointers_to_type<T, N>::type;
@@ -129,6 +132,9 @@ private:
 template<typename T, int N>
 class StoragePolicyView
 {
+    static_assert(is_valid_element_type<T>::value,
+                  "HyperBuffer element type must be trivially copyable, default-constructible and trivially destructible");
+
     using size_type                 = int;
     using pointer_type              = typename add_pointers_to_type<T, N>::type;
     using const_pointer_type        = typename add_const_pointers_to_type<T, N>::type;
@@ -226,6 +232,9 @@ private:
 template<typename T, int N>
 class StoragePolicyViewNonContiguous
 {
+    static_assert(is_valid_element_type<T>::value,
+                  "HyperBuffer element type must be trivially copyable, default-constructible and trivially destructible");
+
     using size_type                 = int;
     using pointer_type              = typename add_pointers_to_type<T, N>::type;
     using const_pointer_type        = typename add_const_pointers_to_type<T, N>::type;

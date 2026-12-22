@@ -97,6 +97,14 @@ static constexpr void handleAssert(const char* conditionAsText, bool condition, 
 }
 } // namespace Assertions
 
+// MARK: - Element type restriction
+// Allowed element types: trivially copyable, default-constructible and trivially destructible (const/volatile qualifiers ignored)
+template<class T>
+struct is_valid_element_type : std::integral_constant<bool,
+    std::is_trivially_copyable<std::remove_cv_t<T>>::value &&
+    std::is_default_constructible<std::remove_cv_t<T>>::value &&
+    std::is_trivially_destructible<std::remove_cv_t<T>>::value> {};
+
 // MARK: - Add pointers to type
 // Recursive Template trick to add an arbitrary number of pointers to a type
 template<class T, int N>
@@ -648,6 +656,9 @@ template<typename T, int N> class StoragePolicyView; // forward declaration
 template<typename T, int N>
 class StoragePolicyOwning
 {
+    static_assert(is_valid_element_type<T>::value,
+                  "HyperBuffer element type must be trivially copyable, default-constructible and trivially destructible");
+
     using size_type                 = int;
     using pointer_type              = typename add_pointers_to_type<T, N>::type;
     using const_pointer_type        = typename add_const_pointers_to_type<T, N>::type;
@@ -746,6 +757,9 @@ private:
 template<typename T, int N>
 class StoragePolicyView
 {
+    static_assert(is_valid_element_type<T>::value,
+                  "HyperBuffer element type must be trivially copyable, default-constructible and trivially destructible");
+
     using size_type                 = int;
     using pointer_type              = typename add_pointers_to_type<T, N>::type;
     using const_pointer_type        = typename add_const_pointers_to_type<T, N>::type;
@@ -843,6 +857,9 @@ private:
 template<typename T, int N>
 class StoragePolicyViewNonContiguous
 {
+    static_assert(is_valid_element_type<T>::value,
+                  "HyperBuffer element type must be trivially copyable, default-constructible and trivially destructible");
+
     using size_type                 = int;
     using pointer_type              = typename add_pointers_to_type<T, N>::type;
     using const_pointer_type        = typename add_const_pointers_to_type<T, N>::type;
@@ -1088,6 +1105,9 @@ namespace slb
 template<typename T, int N, class StoragePolicy = StoragePolicyOwning<T, N>>
 class HyperBuffer
 {
+    static_assert(is_valid_element_type<T>::value,
+                  "HyperBuffer element type must be trivially copyable, default-constructible and trivially destructible");
+
     using multidim_pointer_type       = typename add_pointers_to_type<T, N>::type;
     using multidim_const_pointer_type = typename add_const_pointers_to_type<T, N>::type;
     using subdim_pointer_type         = typename remove_pointers_from_type<multidim_pointer_type, 1>::type;

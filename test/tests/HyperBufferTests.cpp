@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <climits>
+#include <complex>
 #include <cstddef>
 #include <iterator>
 #include <random>
@@ -343,23 +344,31 @@ TEST_CASE("HyperBuffer ctor: different dimension variants")
     }
 }
 
-TEST_CASE("HyperBuffer use non-primitive data types")
+TEST_CASE("HyperBuffer stores complex float elements")
 {
-    struct UserType
-    {
-        int index;
-        std::string tag;
-        std::vector<float> data;
+    HyperBuffer<std::complex<float>, 2> buffer(2, 3);
+    const std::complex<float> sample{1.25f, -2.5f};
+
+    buffer.at(1, 2) = sample;
+
+    REQUIRE(buffer[1][2] == sample);
+}
+
+TEST_CASE("HyperBuffer default-constructs custom elements")
+{
+    struct CustomElement {
+        CustomElement() : value(42) {}
+        int value;
     };
-    
-    HyperBuffer<UserType, 3> userTypeCube(3, 2, 6);
-    
-    userTypeCube.at(0, 0, 1) = { 99, "myTag", {1.2f, 2.3f, 3.3f}};
-    UserType myTypeElement =  userTypeCube[0][0][1];
-    
-    REQUIRE(myTypeElement.index == 99);
-    REQUIRE(myTypeElement.tag == "myTag");
-    REQUIRE(myTypeElement.data == std::vector<float>{1.2f, 2.3f, 3.3f});
+
+    static_assert(std::is_trivially_copyable<CustomElement>::value, "Element must be trivially copyable");
+    static_assert(std::is_default_constructible<CustomElement>::value, "Element must be default constructible");
+    static_assert(std::is_trivially_destructible<CustomElement>::value, "Element must be trivially destructible");
+
+    HyperBuffer<CustomElement, 2> buffer(2, 3);
+    for (int i = 0; i < 2; ++i)
+        for (int j = 0; j < 3; ++j)
+            REQUIRE(buffer[i][j].value == 42);
 }
 
 TEST_CASE("HyperBuffer function-local trivial type (strict aliasing of pointer table)")

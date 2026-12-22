@@ -47,6 +47,9 @@ namespace slb
 template<typename T, int N, class StoragePolicy = StoragePolicyOwning<T, N>>
 class HyperBuffer
 {
+    static_assert(is_valid_element_type<T>::value,
+                  "HyperBuffer element type must be trivially copyable, default-constructible and trivially destructible");
+
     using multidim_pointer_type       = typename add_pointers_to_type<T, N>::type;
     using multidim_const_pointer_type = typename add_const_pointers_to_type<T, N>::type;
     using subdim_pointer_type         = typename remove_pointers_from_type<multidim_pointer_type, 1>::type;
