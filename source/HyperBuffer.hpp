@@ -24,6 +24,7 @@
 #define SLB_FOR_N1 template<int M=N, std::enable_if_t<(M==1), int> = 0>
 #define SLB_FOR_NX template<int M=N, std::enable_if_t<(M>1), int> = 0>
 #define SLB_FOR_FLAT_STORAGE template<class P = StoragePolicy, std::enable_if_t<std::is_same<P, StoragePolicy>::value && P::is_flat_storage, int> = 0>
+#define SLB_FOR_ALIGNED_STORAGE template<class P = StoragePolicy, std::enable_if_t<std::is_same<P, StoragePolicy>::value && P::is_aligned_storage, int> = 0>
 
 // For N>1 and any number / exactly N-1 variable arguments
 #define SLB_FOR_NX_V template<int M=N, typename... I, std::enable_if_t<(M>1 && sizeof...(I)<M-1), int> = 0>
@@ -41,6 +42,8 @@ namespace slb
  *      -# 'Owning' (default): uses the native memory model and has full ownership of the multi-dimensional data
  *      -# 'View': same memory model as 'owning', but without ownership: uses an externally-allocated 1-D data block
  *      -# 'Non-Contiguous View': uses externally-allocated non-contiguously allocated data
+ *    Optional aligned owning and view aliases are available as HyperBufferAligned<T,N,Alignment> and
+ *    HyperBufferViewAligned<T,N,Alignment>.
  *
  *  - Allocation may occur during construction, assignment, and when calling subView().
  */
@@ -191,6 +194,23 @@ using HyperBufferView = HyperBuffer<T, N, StoragePolicyView <T, N>>;
 template<typename T, int N>
 using HyperBufferViewNC = HyperBuffer<T, N, StoragePolicyViewNonContiguous <T, N>>;
 
+namespace detail
+{
+template<typename T, int N, std::size_t Alignment>
+struct AlignedStorageSelection
+{
+    static_assert(Alignment != 0 && (Alignment & (Alignment - 1)) == 0, "Alignment must be a non-zero power of two");
+    using Owning = StoragePolicyOwning<T, N, Alignment>; // TODO: update these once aligned storage policies are implemented
+    using View = StoragePolicyView<T, N, Alignment>;
+}
+} // namespace detail
+
+template<typename T, int N, std::size_t Alignment>
+using HyperBufferAligned = HyperBuffer<T, N, typename detail::AlignedStorageSelection<T, N, Alignment>::Owning>;
+
+template<typename T, int N, std::size_t Alignment>
+using HyperBufferViewAligned = HyperBuffer<T, N, typename detail::AlignedStorageSelection<T, N, Alignment>::View>;
+
 } // namespace slb
 
 // These helper macros are only needed within the class definition above
@@ -198,3 +218,4 @@ using HyperBufferViewNC = HyperBuffer<T, N, StoragePolicyViewNonContiguous <T, N
 #undef SLB_FOR_NX
 #undef SLB_FOR_NX_V
 #undef SLB_FOR_NX_N
+#undef SLB_FOR_ALIGNED_STORAGE
