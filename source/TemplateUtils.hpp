@@ -74,6 +74,14 @@ static constexpr void handleAssert(const char* conditionAsText, bool condition, 
 }
 } // namespace Assertions
 
+// MARK: - Element type restriction
+// Allowed element types: trivially copyable, default-constructible and trivially destructible (const/volatile qualifiers ignored)
+template<class T>
+struct is_valid_element_type : std::integral_constant<bool,
+    std::is_trivially_copyable<std::remove_cv_t<T>>::value &&
+    std::is_default_constructible<std::remove_cv_t<T>>::value &&
+    std::is_trivially_destructible<std::remove_cv_t<T>>::value> {};
+
 // MARK: - Add pointers to type
 // Recursive Template trick to add an arbitrary number of pointers to a type
 template<class T, int N>

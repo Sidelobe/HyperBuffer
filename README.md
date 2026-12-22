@@ -73,6 +73,9 @@ HyperBuffer is designed as a multi-dimensional counterpart to `std::array` and/o
 
 >**Note**: For the time being, dimensions are constrained to be uniform, i.e. each 'slice' in a given dimension has equal length and data type.
 
+>**Note**: The element type `T` must be trivially copyable, default-constructible and trivially destructible (e.g. `int`, `float`, plain structs). Types that own resources (e.g. `std::string`, `std::vector`) are rejected at compile time.
+> `std::complex<float>` is intentionally supported and tested on our toolchains. Its trivial copyability is an implementation property before C++23, not a C++14 guarantee.
+
 Design choices were carefully weighed with the following prime directive in mind: avoid dynamic memory allocation as much as possible. This is crucial in realtime environments with a strict need for deterministic behaviour (e.g. audio processing threads). 
 
 Thanks to the chosen memory model, the entire data and pointer memory is each **allocated in a single call** (cf. documentation in [Design Details](docu/HyperBuffer%20Design%20Details.md)), thereby avoiding memory fragmentation / churn. Construction, assignment, and contiguous `subView()` creation can allocate.
