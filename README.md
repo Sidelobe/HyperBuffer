@@ -5,7 +5,7 @@
 
 ```
 
-### A C++ structure to manage multi-dimensional data efficiently and safely
+### A C++14 container to manage N-dimensional data efficiently and safely.
 
 ![](https://img.shields.io/github/license/Sidelobe/Hyperbuffer)
 ![](https://img.shields.io/badge/C++14-header--only-blue.svg?style=flat&logo=c%2B%2B)
@@ -121,12 +121,4 @@ Further guarantees:
 * accessing data, iteration and `fill()` do not themselves allocate (element operations may allocate)
 * dynamic allocation-free move() semantics
 * optional compile-time alignment of the base data pointer and every innermost row
-
-#### Memory Management Considerations for (Sub)Views
-While `HyperBufferViewNC` never allocates memory under any circumstances, you can see above that the `subView()` accessor allocates dynamic memory for the other variants. This is because a new N-1 `HyperBufferView` is constructed, which allocates memory for the pointers, even when the resulting view is one-dimensional.
-
-* Views do not own their scalar data, and non-contiguous views also borrow the external pointer hierarchy. That storage must remain valid while the view is used. 
-* Iterators reference their buffer or view object and do not extend its lifetime. Destruction, move, or assignment of that object invalidates its iterators; changes to or destruction of backing data or the external pointer hierarchy can also invalidate them. 
-* Subviews borrow their backing storage and must not outlive it.
-
 

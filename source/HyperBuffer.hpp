@@ -200,9 +200,11 @@ template<typename T, int N, std::size_t Alignment>
 struct AlignedStorageSelection
 {
     static_assert(Alignment != 0 && (Alignment & (Alignment - 1)) == 0, "Alignment must be a non-zero power of two");
-    using Owning = StoragePolicyOwning<T, N, Alignment>; // TODO: update these once aligned storage policies are implemented
+    static_assert(Alignment >= alignof(T), "Alignment must match element type");
+    static_assert(Alignment % sizeof(T) == 0 || sizeof(T) % Alignment == 0, "Alignment and element size must be multiples");
+    using Owning = StoragePolicyOwning<T, N, Alignment>;
     using View = StoragePolicyView<T, N, Alignment>;
-}
+};
 } // namespace detail
 
 template<typename T, int N, std::size_t Alignment>
