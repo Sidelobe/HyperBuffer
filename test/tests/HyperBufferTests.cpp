@@ -379,6 +379,23 @@ TEST_CASE("HyperBuffer default-constructs custom elements")
             REQUIRE(buffer[i][j].value == 42);
 }
 
+TEST_CASE("HyperBuffer default-constructs custom elements")
+{
+    struct CustomElement {
+        CustomElement() : value(42) {}
+        int value;
+    };
+
+    static_assert(std::is_trivially_copyable<CustomElement>::value, "Element must be trivially copyable");
+    static_assert(std::is_default_constructible<CustomElement>::value, "Element must be default constructible");
+    static_assert(std::is_trivially_destructible<CustomElement>::value, "Element must be trivially destructible");
+
+    HyperBuffer<CustomElement, 2> buffer(2, 3);
+    for (int i = 0; i < 2; ++i)
+        for (int j = 0; j < 3; ++j)
+            REQUIRE(buffer[i][j].value == 42);
+}
+
 TEST_CASE("HyperBuffer function-local trivial type (strict aliasing of pointer table)")
 {
     struct LocalStruct { int i; };
