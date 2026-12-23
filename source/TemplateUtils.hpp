@@ -58,20 +58,13 @@ namespace Assertions
 {
 #ifdef SLB_EXCEPTIONS_DISABLED
     std::fprintf(stderr, "Assertion failed: %s (%s:%d) %s\n", conditionAsText, file, line, message);
+    fflush(stderr);
     std::abort(); // always terminates, regardless of NDEBUG
 #else
     throw std::runtime_error(std::string("Assertion failed: ") + conditionAsText + " (" + file + ":" + std::to_string(line) + ") " + message);
 #endif
 }
 
-/** Conditional handler, kept for compatibility with direct callers. */
-static constexpr void handleAssert(const char* conditionAsText, bool condition, const char* file, int line, const char* message = "")
-{
-    if (condition) {
-        return;
-    }
-    assertionFailed(conditionAsText, file, line, message);
-}
 } // namespace Assertions
 
 // MARK: - Add pointers to type
