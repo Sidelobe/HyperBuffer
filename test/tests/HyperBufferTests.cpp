@@ -11,7 +11,6 @@
 #include <algorithm>
 #include <array>
 #include <climits>
-#include <complex>
 #include <cstddef>
 #include <iterator>
 #include <random>
@@ -344,14 +343,23 @@ TEST_CASE("HyperBuffer ctor: different dimension variants")
     }
 }
 
-TEST_CASE("HyperBuffer stores complex float elements")
+TEST_CASE("HyperBuffer use non-primitive data types")
 {
-    HyperBuffer<std::complex<float>, 2> buffer(2, 3);
-    const std::complex<float> sample{1.25f, -2.5f};
-
-    buffer.at(1, 2) = sample;
-
-    REQUIRE(buffer[1][2] == sample);
+    struct UserType
+    {
+        int index;
+        std::string tag;
+        std::vector<float> data;
+    };
+    
+    HyperBuffer<UserType, 3> userTypeCube(3, 2, 6);
+    
+    userTypeCube.at(0, 0, 1) = { 99, "myTag", {1.2f, 2.3f, 3.3f}};
+    UserType myTypeElement =  userTypeCube[0][0][1];
+    
+    REQUIRE(myTypeElement.index == 99);
+    REQUIRE(myTypeElement.tag == "myTag");
+    REQUIRE(myTypeElement.data == std::vector<float>{1.2f, 2.3f, 3.3f});
 }
 
 TEST_CASE("HyperBuffer default-constructs custom elements")
