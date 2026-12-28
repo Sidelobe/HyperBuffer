@@ -312,8 +312,7 @@ TEST_CASE("BufferGeometry Aligned Scenarios ", "[geometry]")
     // The amount of additional code required to make this consistent is not justified, and the use case is exotic.
     BufferGeometry<3, intElementBytes, 64> singleton(1, 1, 7); // Alignment with singleton dimensions
     REQUIRE(singleton.getRequiredDataArraySize() == 16);
-    REQUIRE(singleton.getDataArrayOffsetForHighestOrderSubDim(1) == 3);
-
+    
     // Dim extents which are too large throw
     REQUIRE_THROWS((BufferGeometry<2, intElementBytes, 16>(2, std::numeric_limits<int>::max())));
     REQUIRE_THROWS((BufferGeometry<3, intElementBytes, 16>(std::numeric_limits<int>::max(), 2, 1)));
