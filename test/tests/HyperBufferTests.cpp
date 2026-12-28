@@ -245,6 +245,27 @@ TEST_CASE("HyperBuffer Tests - Construction and Data Access")
         HyperBufferView<int, 3> bufferFromStdArray(preAllocData3D.data(), dims);
         verify3D(bufferFromStdArray);
     }
+    
+    SECTION("Owning - aligned") {
+        HyperBufferAligned<int, 3, 16> buffer3D(3, 3, 8);
+        verify3D(buffer3D);
+
+        // Constructor via std::array
+        std::array<int, 3> dims {3, 3, 8};
+        HyperBufferAligned<int, 3, 16> bufferFromStdArray(dims);
+        verify3D(bufferFromStdArray);
+    }
+    
+    SECTION("External Memory Allocation (View) - aligned ") {
+        std::vector<int> preAllocData3D(3*3*8, 0);
+        HyperBufferViewAligned<int, 3, 8> buffer3D(preAllocData3D.data(), 3, 3, 8);
+        verify3D(buffer3D);
+
+        // Constructor via std::array
+        std::array<int, 3> dims {3, 3, 8};
+        HyperBufferViewAligned<int, 3, 8> bufferFromStdArray(preAllocData3D.data(), dims);
+        verify3D(bufferFromStdArray);
+    }
 
     SECTION("External Memory Allocation (Non-Contiguous)") {
         std::vector<int> oneD = TestCommon::createRandomVectorInt(4, 123);
@@ -366,7 +387,7 @@ TEST_CASE("HyperBuffer use non-primitive data types")
     REQUIRE(myTypeElement.data == std::vector<float>{1.2f, 2.3f, 3.3f});
 }
 
-TEST_CASE("HyperBuffer default-constructs custom elements")
+TEST_CASE("HyperBuffer default-constructs custom initialized elements")
 {
     struct CustomElement {
         CustomElement() : value(42) {}
@@ -441,6 +462,15 @@ TEST_CASE("HyperBuffer: dimension extents")
         auto sub = buffer.subView(1);
         REQUIRE(sub.elementCount() == 6);
         HyperBufferView<int, 3> view(buffer);
+        verify(view);
+    }
+    SECTION("owning 3D and contiguous view - aligned")
+    {
+        HyperBufferAligned<int, 3, 64> buffer(2, 2, 3);
+        verify(buffer);
+        auto sub = buffer.subView(1);
+        REQUIRE(sub.elementCount() == 6);
+        HyperBufferViewAligned<int, 3, 64> view(buffer);
         verify(view);
     }
     SECTION("non-contiguous 3D view")
@@ -523,7 +553,20 @@ TEST_CASE("HyperBuffer: iterators")
         sub.fill(8);
         REQUIRE(buffer.at(1, 0, 0) == 8);
         REQUIRE(buffer.at(0, 1, 2) == 42);
+        
         HyperBufferView<int, 3> view(buffer);
+        verify(view);
+    }
+    SECTION("owning 3D and contiguous view - aligned")
+    {
+        HyperBufferAligned<int, 3, 64> buffer(2, 2, 3);
+        verify(buffer);
+        auto sub = buffer.subView(1);
+        sub.fill(8);
+        REQUIRE(buffer.at(1, 0, 0) == 8);
+        REQUIRE(buffer.at(0, 1, 2) == 42);
+        
+        HyperBufferViewAligned<int, 3, 64> view(buffer);
         verify(view);
     }
     SECTION("disjoint non-contiguous 3D rows")
