@@ -120,9 +120,7 @@ TEST_CASE("Storage policies: memory allocation - precise verification")
 
 // some globals
 static int g_alignedElementsAlive = 0;
-#ifndef SLB_EXCEPTIONS_DISABLED
 static bool g_failAlignedCopy = false;
-#endif
 TEST_CASE("Storage policies: aligned element lifetime and copy failure")
 {
     // NOTE: non-aligned Hyperbuffer types don't throw
