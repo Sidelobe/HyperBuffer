@@ -11,8 +11,10 @@
 #include <algorithm>
 #include <array>
 #include <climits>
+#include <complex>
 #include <cstddef>
 #include <iterator>
+#include <memory>
 #include <random>
 #include <numeric>
 #include <type_traits>
@@ -45,7 +47,7 @@ int** VARNAME[] = { pointerDim1_0, pointerDim1_1, pointerDim1_2 }
 
 using namespace slb;
 
-// MARK: static tests to verify Storage Policies
+// MARK: Helper Types and aliases
 template<typename Buffer, typename = void>
 struct HasFlatData : std::false_type {};
 
@@ -62,6 +64,8 @@ struct CustomPolicy {
 };
 using CustomFlatPolicy = CustomPolicy<true>;
 using CustomNonFlatPolicy = CustomPolicy<false>;
+
+// MARK: static tests to verify Storage Policies
 static_assert(HasFlatData<StorageOwning>::value && HasFlatData<StorageView>::value, "Contiguous buffers expose flat data");
 static_assert(!HasFlatData<StorageViewNC>::value && !HasFlatData<HyperBufferViewNC<int, 1>>::value, "NC views do not expose flat data");
 static_assert(HasFlatData<HyperBuffer<int, 3, CustomFlatPolicy>>::value, "Custom flat policies expose flat data");
@@ -368,15 +372,32 @@ TEST_CASE("HyperBuffer default-constructs custom elements")
         CustomElement() : value(42) {}
         int value;
     };
-
+    
     static_assert(std::is_trivially_copyable<CustomElement>::value, "Element must be trivially copyable");
     static_assert(std::is_default_constructible<CustomElement>::value, "Element must be default constructible");
     static_assert(std::is_trivially_destructible<CustomElement>::value, "Element must be trivially destructible");
-
-    HyperBuffer<CustomElement, 2> buffer(2, 3);
-    for (int i = 0; i < 2; ++i)
-        for (int j = 0; j < 3; ++j)
-            REQUIRE(buffer[i][j].value == 42);
+    
+    {
+        HyperBuffer<CustomElement, 2> buffer(2, 3);
+        for (int i = 0; i < 2; ++i)
+            for (int j = 0; j < 3; ++j)
+                REQUIRE(buffer[i][j].value == 42);
+    }
+    
+    {
+        HyperBufferAligned<CustomElement, 2, 16> buffer(2, 3);
+        REQUIRE(buffer[1][2].value == 42);
+        buffer[1][2].value = 7;
+        auto copy = buffer;
+        REQUIRE(copy[1][2].value == 7);
+    }
+    
+    {
+        HyperBufferAligned<std::complex<float>, 2, 64> complexBuffer(2, 3);
+        complexBuffer[1][2] = {1.0f, 2.0f};
+        auto complexCopy = complexBuffer;
+        REQUIRE(complexCopy[1][2] == std::complex<float>(1.0f, 2.0f));
+    }
 }
 
 TEST_CASE("HyperBuffer function-local trivial type (strict aliasing of pointer table)")
