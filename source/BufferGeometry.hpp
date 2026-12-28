@@ -126,6 +126,9 @@ public:
     template<typename T, typename std::enable_if_t<!std::is_pointer<T>::value>* = nullptr>
     void hookupPointerArrayToData(T* dataArray, void** pointerArray) const
     {
+        SLB_ASSERT(dataArray != nullptr, "Data array must not be null");
+        SLB_ASSERT(pointerArray != nullptr, "Pointer array must not be null");
+
         if (N == 1) {
             storeSlot(pointerArray[0], dataArray);
             return;
