@@ -8,9 +8,11 @@
 
 #include "TestCommon.hpp"
 
+#include <limits>
 #include <vector>
 
 #include "MemorySentinel.hpp"
+
 #ifdef SLB_AMALGATED_HEADER
     #include "HyperBuffer.hpp"
 #else
@@ -19,7 +21,7 @@
 
 using namespace slb;
 
-TEST_CASE("BufferGeometry Tests")
+TEST_CASE("BufferGeometry Tests", "[geometry]")
 {
     SECTION("1D") {
         constexpr int N = 1;
@@ -190,38 +192,6 @@ TEST_CASE("BufferGeometry Tests")
         REQUIRE(pointers5D[1][2][0][1] == &data[(dataOffsetSubdim1 + 2*2*3*2*3 +6)]);
     }
 
-    SECTION("Absurdly high dimension") {
-        constexpr int N = 32;
-        BufferGeometry<N> bufferGeo(2, 2, 2, 2, 2, 2, 2, 2,
-                                    2, 2, 2, 2, 2, 2, 2, 2,
-                                    2, 2, 2, 2, 2, 2, 2, 2,
-                                    2, 2, 2, 2, 2, 2, 2, 2);
-
-        std::array<int, N> dims;
-        dims.fill(3);
-        BufferGeometry<N> bufferGeo2(dims);
-        REQUIRE(bufferGeo2.getDimensionExtents() == dims);
-        REQUIRE(bufferGeo.getRequiredPointerArraySize() > 0);
-    }
-    
-    SECTION("Singleton & invalid dimensions") {
-        BufferGeometry<3> bufferGeo(1, 1, 1);
-        REQUIRE(bufferGeo.getRequiredDataArraySize() == 1);
-        REQUIRE(bufferGeo.getRequiredPointerArraySize() == 2);
-
-        BufferGeometry<1> bufferGeo3(1);
-        REQUIRE(bufferGeo3.getRequiredDataArraySize() == 1);
-        REQUIRE(bufferGeo3.getRequiredPointerArraySize() == 1);
-
-        REQUIRE_THROWS(BufferGeometry<4>(1, 1, 1, 0));
-        REQUIRE_THROWS(BufferGeometry<1>(0));
-        REQUIRE_THROWS(BufferGeometry<2>(0, 0));
-        REQUIRE_THROWS(BufferGeometry<2>(2, -1));
-        REQUIRE_THROWS(BufferGeometry<2>(std::array<int, 2>{5, -1}));
-        REQUIRE_THROWS(BufferGeometry<2>(std::vector<int>{5, -1}));
-        REQUIRE_THROWS(BufferGeometry<2>(std::vector<int>{5}));   // wrong count
-    }
-
     SECTION("Allocation in Dynamic containers") {
         constexpr int N = 3;
         int dim1 = 2;
@@ -311,4 +281,129 @@ TEST_CASE("BufferGeometry Tests")
             SLB_UNUSED(bufferGeo4MovedTo);
         }
     }
+}
+
+TEST_CASE("BufferGeometry Aligned Scenarios ", "[geometry]")
+{
+    constexpr int N = 16;
+    constexpr int intElementBytes = static_cast<int>(sizeof(int));
+    BufferGeometry<3, intElementBytes, N> geometry(2, 3, 5);
+    
+    REQUIRE(geometry.getRequiredDataArraySize() == 48);
+    
+    REQUIRE(geometry.getDataArrayOffsetForHighestOrderSubDim(1) == 24);
+    int data[48]{};
+    void* slots[8]{};
+    geometry.hookupPointerArrayToData(data, slots);
+    auto planes = reinterpret_cast<int***>(slots);
+    REQUIRE(planes[0][1] == data + 8);
+    REQUIRE(planes[1][2] == data + 40);
+
+    BufferGeometry<2, 16, 8> widerElements(2, 3); // consider 16-byte data elements
+    REQUIRE(widerElements.getRequiredDataArraySize() == 6); // no padding
+    BufferGeometry<2, 8, 16> widerElements2(2, 3); // 8-byte data elements, 16-byte alignment.
+    REQUIRE(widerElements2.getRequiredDataArraySize() == 8); // needs 2 padding elements
+    
+    BufferGeometry<1, intElementBytes, 64> oneDimension(5); // Alignment for 1D
+    REQUIRE(oneDimension.getRequiredDataArraySize() == 5); // no padding needed
+    REQUIRE(oneDimension.getDataArrayOffsetForHighestOrderSubDim(4) == 4);
+    
+    // TODO - this exposes inconsitent behaviour. if the 1D case does not needs any padding, then 3D with singleton dims shouldn't either!
+//    BufferGeometry<3, intElementBytes, 64> singleton(1, 1, 7); // Alignment with singleton dimensions
+//    REQUIRE(singleton.getRequiredDataArraySize() == ?;
+//    REQUIRE(singleton.getDataArrayOffsetForHighestOrderSubDim(4) == ?);
+
+    // Dim extents which are too large throw
+    REQUIRE_THROWS((BufferGeometry<2, intElementBytes, 16>(2, std::numeric_limits<int>::max())));
+    REQUIRE_THROWS((BufferGeometry<3, intElementBytes, 16>(std::numeric_limits<int>::max(), 2, 1)));
+    
+}
+
+TEST_CASE("BufferGeometry - Unaligned geometry edge cases", "[geometry]")
+{
+    SECTION("Absurdly high dimension") {
+        // Pointer and data array size still barely within INT_MAX
+        constexpr int N = 28;
+        BufferGeometry<N> bufferGeo(2, 2, 2, 2, 2, 2, 2, 2,
+                                    2, 2, 2, 2, 2, 2, 2, 2,
+                                    2, 2, 2, 2, 2, 2, 2, 2,
+                                    2, 2, 2, 2);
+        
+        REQUIRE(bufferGeo.getDimensionExtents().size() == N);
+        REQUIRE(bufferGeo.getDimensionExtents()[2] == 2);
+        REQUIRE(bufferGeo.getDimensionExtents()[27] == 2);
+        REQUIRE(bufferGeo.getRequiredPointerArraySize() > 0);
+        
+        // same N, but larger extents -> exceeds INT_MAX for dataElements
+        std::array<int, N> dims;
+        dims.fill(3);
+        REQUIRE_THROWS_WITH(BufferGeometry<N>(dims),
+                            Catch::Matchers::Contains("dataElements <= limit / extent"));
+        
+        // Huge N, but small extents
+        std::array<int, 64> dims2;
+        dims2.fill(1);
+        BufferGeometry<64> valid(dims2); // fit within range
+        
+        // Exceed pointerElements limit
+        dims2.fill(2);
+        std::fill(dims2.end()-35, dims2.end(), 1);
+        REQUIRE_THROWS_WITH(BufferGeometry<64>(dims2),
+                            Catch::Matchers::Contains("pointers <= limit - dataElements"));
+        
+        
+        // Extreme values for dim extents
+        const int limit = std::numeric_limits<int>::max();
+        REQUIRE_THROWS_WITH((BufferGeometry<2>(limit, 2)),
+                            Catch::Matchers::Contains("dataElements <= limit / numPaddedDataElementsPerRow"));
+        REQUIRE_THROWS_WITH((BufferGeometry<3>(1, limit, 1)),
+                            Catch::Matchers::Contains("pointers <= limit - dataElements"));
+        
+        BufferGeometry<2> packedAtLimit(std::numeric_limits<int>::max(), 1);
+        REQUIRE(packedAtLimit.getRequiredDataArraySize() == std::numeric_limits<int>::max());
+    }
+    
+    SECTION("Singleton & invalid dimensions") {
+        BufferGeometry<3> bufferGeo(1, 1, 1);
+        REQUIRE(bufferGeo.getRequiredDataArraySize() == 1);
+        REQUIRE(bufferGeo.getRequiredPointerArraySize() == 2);
+
+        BufferGeometry<1> bufferGeo3(1);
+        REQUIRE(bufferGeo3.getRequiredDataArraySize() == 1);
+        REQUIRE(bufferGeo3.getRequiredPointerArraySize() == 1);
+
+        REQUIRE_THROWS(BufferGeometry<4>(1, 1, 1, 0));
+        REQUIRE_THROWS(BufferGeometry<1>(0));
+        REQUIRE_THROWS(BufferGeometry<2>(0, 0));
+        REQUIRE_THROWS(BufferGeometry<2>(2, -1));
+        REQUIRE_THROWS(BufferGeometry<2>(std::array<int, 2>{5, -1}));
+        REQUIRE_THROWS(BufferGeometry<2>(std::vector<int>{5, -1}));
+        REQUIRE_THROWS(BufferGeometry<2>(std::vector<int>{5}));   // wrong count
+    }
+    
+}
+
+TEMPLATE_TEST_CASE_SIG("BufferGeometry - Aligned geometry invalid cases", "[geometry]",
+                       ((int Alignment), Alignment), 4, 8, 32, 256)
+{
+    const int limit = std::numeric_limits<int>::max();
+    constexpr int intElementBytes = static_cast<int>(sizeof(int));
+    constexpr int elementsPerAlignment = Alignment / intElementBytes;
+    
+    INFO("Alginemnt: " << Alignment);
+    
+    // Aligned
+    REQUIRE_THROWS_WITH((BufferGeometry<2, intElementBytes, Alignment>(2, limit)),
+                        Catch::Matchers::Contains("dataElements <= limit / numPaddedDataElementsPerRow"));
+    REQUIRE_THROWS_WITH((BufferGeometry<3, intElementBytes, Alignment>(limit, 2, 1)),
+                        Catch::Matchers::Contains("dataElements <= limit / extent"));
+    REQUIRE_THROWS_WITH((BufferGeometry<3, intElementBytes, Alignment>(1, limit, 1)),
+                        Catch::Matchers::Contains("pointers <= limit - dataElements"));
+    
+    const int rowsExceedingAlignedDataLimit = Alignment > intElementBytes ? limit / elementsPerAlignment + 1 : 1;
+    if (Alignment > intElementBytes) {
+        REQUIRE_THROWS_WITH((BufferGeometry<2, intElementBytes, Alignment>(rowsExceedingAlignedDataLimit, 1)),
+                            Catch::Matchers::Contains("dataElements <= limit / numPaddedDataElementsPerRow"));
+    }
+    
 }
