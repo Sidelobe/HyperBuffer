@@ -334,13 +334,11 @@ TEST_CASE("BufferGeometry - Unaligned geometry edge cases", "[geometry]")
         REQUIRE(bufferGeo.getDimensionExtents()[27] == 2);
         REQUIRE(bufferGeo.getRequiredPointerArraySize() > 0);
         
-#ifndef SLB_EXCEPTIONS_DISABLED
         // same N, but larger extents -> exceeds INT_MAX for dataElements
         std::array<int, N> dims;
         dims.fill(3);
         REQUIRE_THROWS_WITH(BufferGeometry<N>(dims),
                             Catch::Matchers::Contains("dataElements <= limit / extent"));
-#endif
         
         // Huge N, but small extents
         std::array<int, 64> dims2;
@@ -356,6 +354,7 @@ TEST_CASE("BufferGeometry - Unaligned geometry edge cases", "[geometry]")
         
         // Extreme values for dim extents
         const int limit = std::numeric_limits<int>::max();
+        SLB_UNUSED(limit);
         REQUIRE_THROWS_WITH((BufferGeometry<2>(limit, 2)),
                             Catch::Matchers::Contains("dataElements <= limit / numPaddedDataElementsPerRow"));
         REQUIRE_THROWS_WITH((BufferGeometry<3>(1, limit, 1)),
@@ -403,9 +402,9 @@ TEMPLATE_TEST_CASE_SIG("BufferGeometry - Aligned geometry invalid cases", "[geom
                         Catch::Matchers::Contains("pointers <= limit - dataElements"));
     
     const int rowsExceedingAlignedDataLimit = Alignment > intElementBytes ? limit / elementsPerAlignment + 1 : 1;
+    SLB_UNUSED(rowsExceedingAlignedDataLimit);
     if (Alignment > intElementBytes) {
         REQUIRE_THROWS_WITH((BufferGeometry<2, intElementBytes, Alignment>(rowsExceedingAlignedDataLimit, 1)),
                             Catch::Matchers::Contains("dataElements <= limit / numPaddedDataElementsPerRow"));
     }
-    
 }
