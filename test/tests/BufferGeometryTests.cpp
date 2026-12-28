@@ -334,11 +334,13 @@ TEST_CASE("BufferGeometry - Unaligned geometry edge cases", "[geometry]")
         REQUIRE(bufferGeo.getDimensionExtents()[27] == 2);
         REQUIRE(bufferGeo.getRequiredPointerArraySize() > 0);
         
+#ifndef SLB_EXCEPTIONS_DISABLED
         // same N, but larger extents -> exceeds INT_MAX for dataElements
         std::array<int, N> dims;
         dims.fill(3);
         REQUIRE_THROWS_WITH(BufferGeometry<N>(dims),
                             Catch::Matchers::Contains("dataElements <= limit / extent"));
+#endif
         
         // Huge N, but small extents
         std::array<int, 64> dims2;
