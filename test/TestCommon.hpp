@@ -11,8 +11,8 @@
 #include <catch2/catch.hpp>
 
 /* Detect if exceptions are disabled (works on GCC, Clang and MSVC) */
-#if !defined(__cpp_exceptions) && !defined(__EXCEPTIONS) && !defined(_CPPUNWIND)
-  #define SLB_EXCEPTIONS_DISABLED
+#if !defined(__cpp_exceptions) && !defined(__EXCEPTIONS) && !defined(_CPPUNWIND) && !defined(SLB_EXCEPTIONS_DISABLED)
+  #define SLB_EXCEPTIONS_DISABLED 1
 #endif
 
 // When exceptions are disbled, we redefine catch2's REQUIRE_THROWS, so we can compile.

@@ -22,8 +22,8 @@
 #define SLB_UNUSED(x) (void)x
 
 /* Detect if exceptions are disabled (works on GCC, Clang and MSVC) */
-#if !defined(__cpp_exceptions) && !defined(__EXCEPTIONS) && !defined(_CPPUNWIND)
-  #define SLB_EXCEPTIONS_DISABLED
+#if !defined(__cpp_exceptions) && !defined(__EXCEPTIONS) && !defined(_CPPUNWIND) && !defined(SLB_EXCEPTIONS_DISABLED)
+  #define SLB_EXCEPTIONS_DISABLED 1
 #endif
 
 /* these functions are coming in C++17, MSVC already defines them */
