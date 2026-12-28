@@ -31,6 +31,13 @@
 
 namespace TestCommon
 {
+
+/** @returns true if the given pointer is aligned to the given number of bytes */
+static inline bool isAlignedTo(const void* ptr, std::size_t alignment)
+{
+    return ptr != nullptr && (reinterpret_cast<std::uintptr_t>(ptr) % alignment) == 0;
+}
+
 // Defined separately to make storage escape in optimized test builds; allocation elision is still permitted.
 void observeAllocation(const void* address);
 

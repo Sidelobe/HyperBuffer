@@ -24,7 +24,7 @@ TEST_CASE("AlignedAllocator (de)allocation tests")
         size_t allocateSize = GENERATE(2, 4, 16, 2048);
         int* myMem = allocator.allocate(allocateSize);
         REQUIRE(myMem != nullptr);
-        REQUIRE(((uintptr_t)myMem % alignment) == 0);
+        REQUIRE(TestCommon::isAlignedTo(myMem, alignment));
         allocator.deallocate(myMem, allocateSize);
     }
     
@@ -81,10 +81,7 @@ TEST_CASE("AlignedAllocator aligns vector storage")
 {
     using Allocator = slb::AlignedAllocator<int, 128>;
     std::vector<int, Allocator> values(51, 7);
-    const void* address = values.data();
-    void* aligned = values.data();
-    std::size_t space = 1;
-    REQUIRE(std::align(128, 1, aligned, space) == address);
+    REQUIRE(TestCommon::isAlignedTo(values.data(), 128));
     REQUIRE(values[4] == 7);  // verify one of that data elements.
 
     int x, y;
@@ -102,9 +99,7 @@ TEST_CASE("AlignedAllocator aligns vector storage")
 
     // Ensure a copy of the vector is also aligned and has separate storage
     std::vector<int, Allocator> copy(values);
-    aligned = copy.data();
-    space = 1;
-    REQUIRE(std::align(128, 1, aligned, space) == copy.data());
+    REQUIRE(TestCommon::isAlignedTo(copy.data(), 128));
     REQUIRE(copy[4] == 7);
     REQUIRE(copy.data() != values.data());
 }
