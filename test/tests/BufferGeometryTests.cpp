@@ -308,10 +308,11 @@ TEST_CASE("BufferGeometry Aligned Scenarios ", "[geometry]")
     REQUIRE(oneDimension.getRequiredDataArraySize() == 5); // no padding needed
     REQUIRE(oneDimension.getDataArrayOffsetForHighestOrderSubDim(4) == 4);
     
-    // TODO - this exposes inconsitent behaviour. if the 1D case does not needs any padding, then 3D with singleton dims shouldn't either!
-//    BufferGeometry<3, intElementBytes, 64> singleton(1, 1, 7); // Alignment with singleton dimensions
-//    REQUIRE(singleton.getRequiredDataArraySize() == ?;
-//    REQUIRE(singleton.getDataArrayOffsetForHighestOrderSubDim(4) == ?);
+    // This documents somewhat inconsitent behaviour: the 1D case does not needs any padding, but 3D with singleton dims does.
+    // The amount of additional code required to make this consistent is not justified, and the use case is exotic.
+    BufferGeometry<3, intElementBytes, 64> singleton(1, 1, 7); // Alignment with singleton dimensions
+    REQUIRE(singleton.getRequiredDataArraySize() == 16);
+    REQUIRE(singleton.getDataArrayOffsetForHighestOrderSubDim(1) == 3);
 
     // Dim extents which are too large throw
     REQUIRE_THROWS((BufferGeometry<2, intElementBytes, 16>(2, std::numeric_limits<int>::max())));
