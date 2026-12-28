@@ -1,3 +1,72 @@
+//
+//  ╦ ╦┬ ┬┌─┐┌─┐┬─┐  ╔╗ ┬ ┬┌─┐┌─┐┌─┐┬─┐
+//  ╠═╣└┬┘├─┘├┤ ├┬┘  ╠╩╗│ │├┤ ├┤ ├┤ ├┬┘
+//  ╩ ╩ ┴ ┴└─┘┴└─  ╚═╝└─┘┴└─  └  └─┘┴└─
+//
+//  © 2023-2027 Lorenz Bucher - all rights reserved
+//  https://github.com/Sidelobe/HyperBuffer
+
+#include "TestCommon.hpp"
+
+#include <array>
+#include <stdexcept>
+#include <vector>
+
+#include "HyperBuffer.hpp"
+#include "MemorySentinel.hpp"
+
+using namespace slb;
+
+namespace
+{
+
+template<typename Policy>
+void observePolicyAllocation(Policy& policy)
+{
+    TestCommon::observeAllocation(policy.getDataPointer_Nx());
+    TestCommon::observeAllocation(policy.getFlatData());
+}
+}
+{
+TEMPLATE_TEST_CASE_SIG("Storage policies: allocation failures", "",
+                       ((int Alignment), Alignment), 0, 64)
+{
+    constexpr int elementBytes = static_cast<int>(sizeof(int));
+    BufferGeometry<3, elementBytes, Alignment> geometry(3, 3, 8);
+    int dataBytes = geometry.getRequiredDataArraySize() * sizeof(int);
+    int pointerBytes = geometry.getRequiredPointerArraySize() * sizeof(int*);
+    if (Alignment != 0) {
+        dataBytes += Alignment - 1 + sizeof(void*);
+    }
+#if defined(_MSC_VER) && defined(_DEBUG) &&_ITERATOR_DEBUG_LEVEL > 1
+    dataBytes += 16;
+    pointerBytes += 16;
+#endif
+
+    SECTION("owning data") {
+        ScopedMemorySentinel sentinel(dataBytes - 1);
+        REQUIRE_THROWS([&] {
+            StoragePolicyOwning<int, 3, Alignment> policy(3, 3, 8);
+            observePolicyAllocation(policy);
+        }());
+    }
+    SECTION("owning pointer table") {
+        ScopedMemorySentinel sentinel(dataBytes + pointerBytes - 1);
+        REQUIRE_THROWS([&] {
+            StoragePolicyOwning<int, 3, Alignment> policy(3, 3, 8);
+            observePolicyAllocation(policy);
+        }());
+    }
+    SECTION("view pointer table") {
+        alignas(64) int data[3*3*16]{};
+        ScopedMemorySentinel sentinel(pointerBytes - 1);
+        REQUIRE_THROWS([&] {
+            StoragePolicyView<int, 3, Alignment> policy(data, 3, 3, 8);
+            observePolicyAllocation(policy);
+        }());
+    }
+}
+
 TEST_CASE("Storage policies: memory allocation - precise verification")
 {
     BufferGeometry<3> bufferGeo(3, 3, 8);

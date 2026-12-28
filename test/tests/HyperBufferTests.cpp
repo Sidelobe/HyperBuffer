@@ -567,6 +567,7 @@ TEST_CASE("HyperBuffer: flatData()")
         REQUIRE(owner.flatData() == owner.data());
     }
 }
+
 TEST_CASE("HyperBuffer const correctness")
 {
     auto verify = [](auto& buffer)
@@ -785,15 +786,8 @@ TEST_CASE("HyperBuffer: out of memory")
  
     SECTION("owning")
     {
-        { // fails allocating data
-            ScopedMemorySentinel scopedSentinel(100);
-            REQUIRE_THROWS([&] {
-                HyperBuffer<int, 3> buffer(3, 3, 8);
-                observeBufferAllocation(buffer);
-            }());
-        }
-        { // succeeds allocating data, fails at pointers
-            ScopedMemorySentinel scopedSentinel(300);
+        {
+            ScopedMemorySentinel scopedSentinel(1);
             REQUIRE_THROWS([&] {
                 HyperBuffer<int, 3> buffer(3, 3, 8);
                 observeBufferAllocation(buffer);
@@ -803,7 +797,7 @@ TEST_CASE("HyperBuffer: out of memory")
     
     SECTION("view flat")
     {
-        ScopedMemorySentinel scopedSentinel(32); // allow allocation of 32 bytes only
+        ScopedMemorySentinel scopedSentinel(1);
         std::array<int, 3*3*8> dataRaw1;
         SLB_UNUSED(dataRaw1);
         REQUIRE_THROWS([&] {
