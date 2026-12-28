@@ -9,15 +9,18 @@
 #pragma once
 
 #include <array>
+#include <limits>
+#include <memory>
 #include <vector>
 
 #include "TemplateUtils.hpp"
 #include "BufferGeometry.hpp"
+#include "AlignedAllocator.hpp"
 
 namespace slb
 {
 
-template<typename T, int N> class StoragePolicyView; // forward declaration
+template<typename T, int N, int Alignment> class StoragePolicyView; // forward declaration
 
 /**
  *  Native memory model for HyperBuffer: full ownership of data and pointer memory.
@@ -28,16 +31,24 @@ template<typename T, int N> class StoragePolicyView; // forward declaration
  *
  *  - Template parameters: T=data type (e.g. float),  N=dimension (e.g. 3)
  */
-template<typename T, int N>
+template<typename T, int N, int Alignment = 0>
 class StoragePolicyOwning
 {
+    static_assert(sizeof(T) <= static_cast<std::size_t>(std::numeric_limits<int>::max()), "Element size must fit BufferGeometry's int parameter");
+    static_assert(Alignment >= 0, "Alignment must be non-negative");
+    static_assert(Alignment == 0 || (Alignment > 0 && static_cast<std::size_t>(Alignment) >= alignof(T)), "Alignment must satisfy alignof(T)");
+    static_assert(Alignment == 0 || (Alignment > 0 &&
+                  (static_cast<std::size_t>(Alignment) % sizeof(T) == 0 || sizeof(T) % static_cast<std::size_t>(Alignment) == 0)),
+                  "Alignment and element size must divide one another");
     using size_type                 = int;
     using pointer_type              = typename add_pointers_to_type<T, N>::type;
     using const_pointer_type        = typename add_const_pointers_to_type<T, N>::type;
+    using data_storage_type         = std::conditional_t<Alignment <= 0, std::vector<T>,
+                                                                         std::vector<T, AlignedAllocator<T, Alignment>> >;
 
 public:
-    static constexpr bool is_flat_storage = true;
-    using SubBufferPolicy = StoragePolicyView<T, N-1>; // SubBuffers of an 'owning' are always a 'view' !
+    static constexpr bool is_flat_storage = Alignment == 0;
+    using SubBufferPolicy = StoragePolicyView<T, N-1, Alignment>; // SubBuffers of an 'owning' are always a 'view' !
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
@@ -61,12 +72,28 @@ public:
     /** Explicit Assignment operator */
     StoragePolicyOwning& operator=(const StoragePolicyOwning& other)
     {
-        if (this != &other) {
+        if (this == &other) { return *this; }
+        
+        if (Alignment == 0) {
+            // NOTE: we don't use the copy ctor here to save allocation if size is equal
             m_bufferGeometry = other.m_bufferGeometry;
             m_data = other.m_data;                       // no allocation if size is equal
             m_pointers.resize(other.m_pointers.size());  // no allocation if size is equal
             m_bufferGeometry.hookupPointerArrayToData(m_data.data(), m_pointers.data());
+            
+        } else if (m_bufferGeometry.getDimensionExtents() == other.m_bufferGeometry.getDimensionExtents() &&
+                   m_data.size() == other.m_data.size()) {
+            // Identical geometry, simply copy data
+            std::copy(other.m_data.begin(), other.m_data.end(), m_data.begin());
+            
+        } else {
+            StoragePolicyOwning copy(other);
+            using std::swap;
+            swap(m_bufferGeometry, copy.m_bufferGeometry);
+            m_data.swap(copy.m_data);
+            m_pointers.swap(copy.m_pointers);
         }
+        
         return *this;
     }
 
@@ -103,13 +130,13 @@ private:
     }
 
 private:
-    friend class StoragePolicyView<T, N>;
+    friend class StoragePolicyView<T, N, Alignment>;
     
     /** Handles the geometry (organization) of the data memory, enabling multi-dimensional access to it */
-    BufferGeometry<N> m_bufferGeometry;
+    BufferGeometry<N, static_cast<int>(sizeof(T)), Alignment> m_bufferGeometry;
     
     /** All the data (innermost dimension) is stored in a 1D structure and access with offsets to simulate multi-dimensionality */
-    std::vector<T> m_data;
+    data_storage_type m_data;
     
     /** All but the innermost dimensions consist of pointers only, which are stored in a 1D structure as well */
     std::vector<void*> m_pointers;
@@ -126,16 +153,22 @@ private:
  *
  *  - Template parameters: T=data type (e.g. float),  N=dimension (e.g. 3)
  */
-template<typename T, int N>
+template<typename T, int N, int Alignment = 0>
 class StoragePolicyView
 {
+    static_assert(sizeof(T) <= static_cast<std::size_t>(std::numeric_limits<int>::max()), "Element size must fit BufferGeometry's int parameter");
+    static_assert(Alignment >= 0, "Alignment must be non-negative");
+    static_assert(Alignment == 0 || (Alignment > 0 && static_cast<std::size_t>(Alignment) >= alignof(T)), "Alignment must satisfy alignof(T)");
+    static_assert(Alignment == 0 || (Alignment > 0 &&
+                  (static_cast<std::size_t>(Alignment) % sizeof(T) == 0 || sizeof(T) % static_cast<std::size_t>(Alignment) == 0)),
+                  "Alignment and element size must divide one another");
     using size_type                 = int;
     using pointer_type              = typename add_pointers_to_type<T, N>::type;
     using const_pointer_type        = typename add_const_pointers_to_type<T, N>::type;
     
 public:
-    static constexpr bool is_flat_storage = true;
-    using SubBufferPolicy = StoragePolicyView<T, N-1>;
+    static constexpr bool is_flat_storage = Alignment == 0;
+    using SubBufferPolicy = StoragePolicyView<T, N-1, Alignment>;
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
@@ -145,11 +178,17 @@ public:
         m_pointers(m_bufferGeometry.getRequiredPointerArraySize())
     {
         SLB_ASSERT(m_externalData != nullptr);
+        if (Alignment != 0) {
+            void* aligned = m_externalData;
+            std::size_t space = 1;
+            SLB_ASSERT(std::align(static_cast<std::size_t>(Alignment), 1, aligned, space) != nullptr && aligned == m_externalData,
+                       "External data pointer does not satisfy requested alignment");
+        }
         m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
     }
 
     /** Constructor that takes an existing (owning) Buffer and creates a (non-owning) View from it */
-    explicit StoragePolicyView(StoragePolicyOwning<T, N>& owningBufferPolicy) :
+    explicit StoragePolicyView(StoragePolicyOwning<T, N, Alignment>& owningBufferPolicy) :
         m_bufferGeometry(owningBufferPolicy.sizes()),
         m_externalData(owningBufferPolicy.getRawData()),
         m_pointers(m_bufferGeometry.getRequiredPointerArraySize())
@@ -169,13 +208,30 @@ public:
     /** Explicit Assignment operator */
     StoragePolicyView& operator=(const StoragePolicyView& other)
     {
-        if (this != &other) {
-            m_bufferGeometry = other.m_bufferGeometry;
-            m_externalData = other.m_externalData;
-            m_pointers.resize(other.m_pointers.size());  // no allocation if size is equal
-            
-            m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
+        if (this == &other) {
+            return *this;
         }
+        
+        if (Alignment == 0) {
+            // NOTE: we don't use the copy ctor here to save allocation if size is equal
+            m_bufferGeometry = other.m_bufferGeometry;
+            m_externalData = other.m_externalData;       // no allocation if size is equal
+            m_pointers.resize(other.m_pointers.size());  // no allocation if size is equal
+            m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
+            
+        } else if (m_bufferGeometry.getDimensionExtents() == other.m_bufferGeometry.getDimensionExtents() &&
+                   m_pointers.size() == other.m_pointers.size()) {
+            // Identical geometry, simply copy data and update pointers
+            m_externalData = other.m_externalData;
+            m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
+        } else {
+            StoragePolicyView copy(other);
+            using std::swap;
+            swap(m_bufferGeometry, copy.m_bufferGeometry);
+            swap(m_externalData, copy.m_externalData);
+            m_pointers.swap(copy.m_pointers);
+        }
+        
         return *this;
     }
 
@@ -203,7 +259,7 @@ public:
     
 private:
     /** Handles the geometry (organization) of the data memory, enabling multi-dimensional access to it */
-    BufferGeometry<N> m_bufferGeometry;
+    BufferGeometry<N, static_cast<int>(sizeof(T)), Alignment> m_bufferGeometry;
     
     /** Pointer to the externally-allocated data memory */
     T* m_externalData;
