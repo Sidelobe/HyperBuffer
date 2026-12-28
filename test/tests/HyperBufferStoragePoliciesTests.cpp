@@ -19,7 +19,6 @@ using namespace slb;
 
 namespace
 {
-
 template<typename Policy>
 void observePolicyAllocation(Policy& policy)
 {
@@ -68,6 +67,21 @@ TEMPLATE_TEST_CASE_SIG("Storage policies: allocation failures", "",
     }
 }
 
+TEST_CASE("Storage policies: aligned row layout")
+{
+    StoragePolicyOwning<int, 3, 64> owning(2, 3, 5);
+    auto rows = owning.getDataPointer_Nx();
+    REQUIRE(rows[0][1] == rows[0][0] + 16); // second element is 16 elements spaced (64 bytes)
+
+    alignas(64) int external[32]{};
+    StoragePolicyView<int, 2, 64> view(external, 2, 5);
+    auto externalRows = view.getDataPointer_Nx();
+    REQUIRE(externalRows[0] == external);
+    REQUIRE(externalRows[1] == external + 16); // second element is 16 elements spaced (64 bytes)
+    externalRows[1][4] = 9;
+    REQUIRE(external[20] == 9);
+}
+
 TEST_CASE("Storage policies: memory allocation - precise verification")
 {
     BufferGeometry<3> bufferGeo(3, 3, 8);
@@ -102,4 +116,51 @@ TEST_CASE("Storage policies: memory allocation - precise verification")
         sentinel.setArmed(false);
         REQUIRE(MemorySentinel::getRemainingAllocationQuota() == 0);
     }
+}
+
+// some globals
+static int g_alignedElementsAlive = 0;
+#ifndef SLB_EXCEPTIONS_DISABLED
+static bool g_failAlignedCopy = false;
+#endif
+TEST_CASE("Storage policies: aligned element lifetime and copy failure")
+{
+    // NOTE: non-aligned Hyperbuffer types don't throw
+    struct CustomElement
+    {
+        int value;
+        CustomElement() : value(7) { ++g_alignedElementsAlive; }
+        CustomElement(const CustomElement& other) : value(other.value)
+        {
+    #ifndef SLB_EXCEPTIONS_DISABLED
+            if (g_failAlignedCopy) {
+                throw std::runtime_error("copy failure");
+            }
+    #endif
+            ++g_alignedElementsAlive;
+        }
+        CustomElement& operator=(const CustomElement&) = default;
+        ~CustomElement() { --g_alignedElementsAlive; }
+    };
+
+    REQUIRE(g_alignedElementsAlive == 0);
+    
+    { // scope to force earlier destruction
+        StoragePolicyOwning<CustomElement, 2, 16> buffer(2, 3);
+        REQUIRE(buffer.getDataPointer_Nx()[1][2].value == 7);
+        REQUIRE(g_alignedElementsAlive > 0);
+        
+        g_failAlignedCopy = true; // arm
+        StoragePolicyOwning<CustomElement, 2, 16> sameShape(2, 3);
+        REQUIRE_NOTHROW(sameShape = buffer);
+        
+    #ifndef SLB_EXCEPTIONS_DISABLED
+        StoragePolicyOwning<CustomElement, 2, 16> differentShape(1, 1);
+        REQUIRE_THROWS(differentShape = buffer);
+        REQUIRE(differentShape.size(0) == 1); // assignment didn't take place
+        REQUIRE(differentShape.getDataPointer_Nx()[0][0].value == 7);
+    #endif
+    }
+    REQUIRE(g_alignedElementsAlive == 0); // all have been destroyed
+    g_failAlignedCopy = false;
 }
