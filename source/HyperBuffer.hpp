@@ -196,21 +196,22 @@ using HyperBufferViewNC = HyperBuffer<T, N, StoragePolicyViewNonContiguous <T, N
 
 namespace detail
 {
-template<typename T, int N, std::size_t Alignment>
+template<typename T, int N, int Alignment>
 struct AlignedStorageSelection
 {
-    static_assert(Alignment != 0 && (Alignment & (Alignment - 1)) == 0, "Alignment must be a non-zero power of two");
-    static_assert(Alignment >= alignof(T), "Alignment must match element type");
-    static_assert(Alignment % sizeof(T) == 0 || sizeof(T) % Alignment == 0, "Alignment and element size must be multiples");
+    static_assert(Alignment > 0 && (Alignment & (Alignment - 1)) == 0, "Alignment must be a non-zero power of two");
+    static_assert(Alignment > 0 && static_cast<std::size_t>(Alignment) >= alignof(T), "Alignment must match element type");
+    static_assert(Alignment > 0 && (static_cast<std::size_t>(Alignment) % sizeof(T) == 0 ||
+                                   sizeof(T) % static_cast<std::size_t>(Alignment) == 0), "Alignment and element size must be multiples");
     using Owning = StoragePolicyOwning<T, N, Alignment>;
     using View = StoragePolicyView<T, N, Alignment>;
 };
 } // namespace detail
 
-template<typename T, int N, std::size_t Alignment>
+template<typename T, int N, int Alignment>
 using HyperBufferAligned = HyperBuffer<T, N, typename detail::AlignedStorageSelection<T, N, Alignment>::Owning>;
 
-template<typename T, int N, std::size_t Alignment>
+template<typename T, int N, int Alignment>
 using HyperBufferViewAligned = HyperBuffer<T, N, typename detail::AlignedStorageSelection<T, N, Alignment>::View>;
 
 } // namespace slb
