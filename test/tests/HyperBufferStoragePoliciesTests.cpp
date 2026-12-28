@@ -60,6 +60,7 @@ TEMPLATE_TEST_CASE_SIG("Storage policies: allocation failures", "",
     SECTION("view pointer table") {
         alignas(64) int data[3*3*16]{};
         ScopedMemorySentinel sentinel(pointerBytes - 1);
+        SLB_UNUSED(data);
         REQUIRE_THROWS([&] {
             StoragePolicyView<int, 3, Alignment> policy(data, 3, 3, 8);
             observePolicyAllocation(policy);
