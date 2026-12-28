@@ -101,7 +101,7 @@ jobs:
         
     - name: Build
       working-directory: deploy/build
-      run: cmake --build . --parallel 2
+      run: cmake --build . --parallel 2 --target HyperBufferTest
 
     - name: Run Tests
       if: matrix.run_tests
