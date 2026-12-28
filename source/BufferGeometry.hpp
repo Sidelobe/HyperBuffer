@@ -155,7 +155,7 @@ private:
         if (Alignment == 0 || N == 1 || Alignment <= ElementBytes) {
             return length; // No padding
         }
-        const int elementsPerAlignment = Alignment / ElementBytes;
+        const int elementsPerAlignment = std::max(1, Alignment / ElementBytes); // at least 1
         const int remainder = length % elementsPerAlignment;
         if (remainder == 0) {
             return length; // already aligned through geometry, no padding required
