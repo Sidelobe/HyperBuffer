@@ -10,7 +10,7 @@ cd build/coverage
 find . -maxdepth 10 -type f  \( -name \*.gcno -o -name \*.gcda \) -delete
  
 cmake -DCMAKE_BUILD_TYPE=Release -DCODE_COVERAGE=yes ../../..
-make
+cmake --build . --target HyperBufferTest
 ./HyperBufferTest
 
 cd ..
@@ -29,7 +29,7 @@ fi
 
 if [ "$REPORT_TOOL" == "GCOVR" ]; then
   FILE=coverage-report/coverage.htm
-  gcovr -r ../.. -f ../../source --exclude-unreachable-branches --exclude-throw-branches --html-details -o $FILE 
+  gcovr -r ../.. -f ../../source --exclude-unreachable-branches --exclude-throw-branches --html-details -o $FILE coverage
 fi
 
 if [ -f "$FILE" ]; then
