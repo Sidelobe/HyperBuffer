@@ -901,8 +901,8 @@ TEST_CASE("HyperBuffer: out of memory behaviour")
     SECTION("owning")
     {
         {
-            ScopedMemorySentinel scopedSentinel(1);
             REQUIRE_THROWS([&] {
+                ScopedMemorySentinel scopedSentinel(1); // Disarm before Catch handles the assertion.
                 HyperBuffer<int, 3> buffer(3, 3, 8);
                 observeBufferAllocation(buffer);
             }());
@@ -911,10 +911,10 @@ TEST_CASE("HyperBuffer: out of memory behaviour")
     
     SECTION("view flat")
     {
-        ScopedMemorySentinel scopedSentinel(1);
         std::array<int, 3*3*8> dataRaw1;
         SLB_UNUSED(dataRaw1);
         REQUIRE_THROWS([&] {
+            ScopedMemorySentinel scopedSentinel(1); // Disarm before Catch handles the assertion.
             HyperBufferView<int, 3> buffer(dataRaw1.data(), 3, 3, 8);
             observeBufferAllocation(buffer);
         }());

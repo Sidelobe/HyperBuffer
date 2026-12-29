@@ -81,26 +81,28 @@ TEMPLATE_TEST_CASE_SIG("Storage policies: allocation failures", "",
     dataBytes += 16;
     pointerBytes += 16;
 #endif
+    SLB_UNUSED(dataBytes);
+    SLB_UNUSED(pointerBytes);
     
     SECTION("owning data") {
-        ScopedMemorySentinel sentinel(dataBytes - 1);
         REQUIRE_THROWS([&] {
+            ScopedMemorySentinel sentinel(dataBytes - 1); // Disarm before Catch handles the assertion.
             StoragePolicyOwning<int, 3, Alignment> policy(3, 3, 8);
             observePolicyAllocation(policy);
         }());
     }
     SECTION("owning pointer table") {
-        ScopedMemorySentinel sentinel(dataBytes + pointerBytes - 1);
         REQUIRE_THROWS([&] {
+            ScopedMemorySentinel sentinel(dataBytes + pointerBytes - 1); // Disarm before Catch handles the assertion.
             StoragePolicyOwning<int, 3, Alignment> policy(3, 3, 8);
             observePolicyAllocation(policy);
         }());
     }
     SECTION("view pointer table") {
         alignas(64) int data[3*3*16]{};
-        ScopedMemorySentinel sentinel(pointerBytes - 1);
         SLB_UNUSED(data);
         REQUIRE_THROWS([&] {
+            ScopedMemorySentinel sentinel(pointerBytes - 1); // Disarm before Catch handles the assertion.
             StoragePolicyView<int, 3, Alignment> policy(data, 3, 3, 8);
             observePolicyAllocation(policy);
         }());
