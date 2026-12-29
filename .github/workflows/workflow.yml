@@ -9,7 +9,11 @@ on:
   schedule:
     - cron:  '0 3 1 * *' # At 3:00am on the 1st
   workflow_dispatch:
-    
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs: 
   call-build-linux:
     uses: ./.github/workflows/build-linux.yml
