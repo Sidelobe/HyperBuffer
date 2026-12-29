@@ -149,7 +149,7 @@ public:
     
 private:
     /** @returns the amount of data elements in each data dimension, including potential padding ("row stride") */
-    int getNumPaddedDataElementsPerRow() const noexcept
+    int getNumPaddedDataElementsPerRow() const
     {
         const int length = m_dimensionExtents[N-1];
         if (Alignment == 0 || N == 1 || Alignment <= ElementBytes) {
@@ -160,7 +160,10 @@ private:
         if (remainder == 0) {
             return length; // already aligned through geometry, no padding required
         } else {
-            return length + (elementsPerAlignment - remainder);
+            const int padding = elementsPerAlignment - remainder;
+            SLB_ASSERT(length <= std::numeric_limits<int>::max() - padding,
+                       "Data length with added padding exceeds supported index range");
+            return length + padding;
         }
     }
     
@@ -170,8 +173,6 @@ private:
         const int limit = std::numeric_limits<int>::max();
         const int numPaddedDataElementsPerRow = getNumPaddedDataElementsPerRow();
         
-        SLB_ASSERT(numPaddedDataElementsPerRow <= limit, "Data length with added padding exceeds supported index range");
-
         int pointers = 0;
         int dataElements = 1;
         for (int d = 0; d < N-1; ++d) {

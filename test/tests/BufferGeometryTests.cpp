@@ -394,8 +394,7 @@ TEMPLATE_TEST_CASE_SIG("BufferGeometry - Aligned geometry invalid cases", "[geom
     INFO("Alginemnt: " << Alignment);
     
     // Aligned
-    REQUIRE_THROWS_WITH((BufferGeometry<2, intElementBytes, Alignment>(2, limit)),
-                        Catch::Matchers::Contains("dataElements <= limit / numPaddedDataElementsPerRow"));
+    REQUIRE_THROWS((BufferGeometry<2, intElementBytes, Alignment>(2, limit)));
     REQUIRE_THROWS_WITH((BufferGeometry<3, intElementBytes, Alignment>(limit, 2, 1)),
                         Catch::Matchers::Contains("dataElements <= limit / extent"));
     REQUIRE_THROWS_WITH((BufferGeometry<3, intElementBytes, Alignment>(1, limit, 1)),
