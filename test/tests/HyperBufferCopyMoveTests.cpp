@@ -102,24 +102,24 @@ TEMPLATE_TEST_CASE_SIG("Copy/Move a HyperBuffer with internal allocation", "",
         Buffer bufferMovedTo(1, 1, 1);
 #if MSVC_DEBUG == 0
         auto& sentinel = MemorySentinel::getInstance();
-        const bool wasArmed = sentinel.isArmed();
+        const bool wasArmed = MemorySentinel::isArmed();
         const int previousQuota = MemorySentinel::getRemainingAllocationQuota();
         const bool previousDeallocationPermission = MemorySentinel::getAllowDeallocations();
         MemorySentinel::setTransgressionBehaviour(MemorySentinel::TransgressionBehaviour::SILENT);
         MemorySentinel::setAllocationQuota(0);
         MemorySentinel::setAllowDeallocations(true);
         sentinel.clearTransgressions();
-        sentinel.setArmed(true);
+        MemorySentinel::setArmed(true);
 #endif
 
         bufferMovedTo = std::move(bufferMovedFrom);
 
 #if MSVC_DEBUG == 0
-        sentinel.setArmed(false);
+        MemorySentinel::setArmed(false);
         const bool allocated = sentinel.getAndClearTransgressionsOccured();
         MemorySentinel::setAllowDeallocations(previousDeallocationPermission);
         MemorySentinel::setAllocationQuota(previousQuota);
-        sentinel.setArmed(wasArmed);
+        MemorySentinel::setArmed(wasArmed);
         REQUIRE_FALSE(allocated);
 #endif
         
@@ -142,13 +142,13 @@ TEMPLATE_TEST_CASE_SIG("Copy/Move a HyperBuffer with internal allocation", "",
         const auto previousBehaviour = MemorySentinel::getTransgressionBehaviour();
         MemorySentinel::setTransgressionBehaviour(MemorySentinel::TransgressionBehaviour::SILENT);
         sentinel.clearTransgressions();
-        sentinel.setArmed(true);
+        MemorySentinel::setArmed(true);
 #endif
         
         Buffer bufferMovedCtor(std::move(bufferMovedFrom));
         
 #if MSVC_DEBUG == 0
-        sentinel.setArmed(false);
+        MemorySentinel::setArmed(false);
         const bool allocated = sentinel.getAndClearTransgressionsOccured();
         MemorySentinel::setTransgressionBehaviour(previousBehaviour);
         REQUIRE_FALSE(allocated);
@@ -213,24 +213,24 @@ TEMPLATE_TEST_CASE_SIG("Copy/Move a HyperBuffer with external, flat allocation",
         View bufferMovedTo(otherData, 1, 1, 1);
 #if MSVC_DEBUG == 0
         auto& sentinel = MemorySentinel::getInstance();
-        const bool wasArmed = sentinel.isArmed();
+        const bool wasArmed = MemorySentinel::isArmed();
         const int previousQuota = MemorySentinel::getRemainingAllocationQuota();
         const bool previousDeallocationPermission = MemorySentinel::getAllowDeallocations();
         MemorySentinel::setTransgressionBehaviour(MemorySentinel::TransgressionBehaviour::SILENT);
         MemorySentinel::setAllocationQuota(0);
         MemorySentinel::setAllowDeallocations(true);
         sentinel.clearTransgressions();
-        sentinel.setArmed(true);
+        MemorySentinel::setArmed(true);
 #endif
 
         bufferMovedTo = std::move(bufferMovedFrom);
 
 #if MSVC_DEBUG == 0
-        sentinel.setArmed(false);
+        MemorySentinel::setArmed(false);
         const bool allocated = sentinel.getAndClearTransgressionsOccured();
         MemorySentinel::setAllowDeallocations(previousDeallocationPermission);
         MemorySentinel::setAllocationQuota(previousQuota);
-        sentinel.setArmed(wasArmed);
+        MemorySentinel::setArmed(wasArmed);
         REQUIRE_FALSE(allocated);
 #endif
         verifyBuffer(bufferMovedTo);
@@ -257,13 +257,13 @@ TEMPLATE_TEST_CASE_SIG("Copy/Move a HyperBuffer with external, flat allocation",
         const auto previousBehaviour = MemorySentinel::getTransgressionBehaviour();
         MemorySentinel::setTransgressionBehaviour(MemorySentinel::TransgressionBehaviour::SILENT);
         sentinel.clearTransgressions();
-        sentinel.setArmed(true);
+        MemorySentinel::setArmed(true);
 #endif
         
         View bufferMovedCtor(std::move(bufferMovedFrom));
 
 #if MSVC_DEBUG == 0
-        sentinel.setArmed(false);
+        MemorySentinel::setArmed(false);
         const bool allocated = sentinel.getAndClearTransgressionsOccured();
         MemorySentinel::setTransgressionBehaviour(previousBehaviour);
         REQUIRE_FALSE(allocated);

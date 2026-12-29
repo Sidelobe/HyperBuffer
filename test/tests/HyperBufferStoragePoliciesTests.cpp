@@ -128,7 +128,6 @@ TEST_CASE("Storage policies: memory allocation - precise verification")
     int dataArraySizeBytes = bufferGeo.getRequiredDataArraySize() * sizeof(int);
     int pointerArraySizeBytes = bufferGeo.getRequiredPointerArraySize() * sizeof(int*);
     
-    auto& sentinel = MemorySentinel::getInstance();
     MemorySentinel::setTransgressionBehaviour(MemorySentinel::TransgressionBehaviour::THROW_EXCEPTION);
     
     SECTION("owning") {
@@ -137,10 +136,10 @@ TEST_CASE("Storage policies: memory allocation - precise verification")
         pointerArraySizeBytes += 16;
 #endif
         MemorySentinel::setAllocationQuota(dataArraySizeBytes + pointerArraySizeBytes);
-        sentinel.setArmed(true);
+        MemorySentinel::setArmed(true);
         StoragePolicyOwning<int, 3> policy(bufferGeo.getDimensionExtents());
         observePolicyAllocation(policy);
-        sentinel.setArmed(false);
+        MemorySentinel::setArmed(false);
         REQUIRE(MemorySentinel::getRemainingAllocationQuota() == 0);
     }
     SECTION("view") {
@@ -150,10 +149,10 @@ TEST_CASE("Storage policies: memory allocation - precise verification")
         pointerArraySizeBytes += 16;
 #endif
         MemorySentinel::setAllocationQuota(pointerArraySizeBytes);
-        sentinel.setArmed(true);
+        MemorySentinel::setArmed(true);
         StoragePolicyView<int, 3> policy(data.data(), bufferGeo.getDimensionExtents());
         observePolicyAllocation(policy);
-        sentinel.setArmed(false);
+        MemorySentinel::setArmed(false);
         REQUIRE(MemorySentinel::getRemainingAllocationQuota() == 0);
     }
 }
