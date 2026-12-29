@@ -3,7 +3,7 @@ on:
   workflow_call:
 jobs:
   build:
-    name: ${{matrix.os}}, ${{matrix.cxx}}, C++${{matrix.std}}, ${{matrix.build_type}}
+    name: ${{matrix.os}}, ${{matrix.cxx}}, C++${{matrix.std}}, Debug and Release
     runs-on: ${{matrix.os}}
     strategy:
       fail-fast: false
@@ -11,28 +11,46 @@ jobs:
         os: [macos-latest]
         cxx:
           - clang++
-        build_type: [Debug, Release]
         std: [14]
     
     steps:
     - uses: actions/checkout@v4
       with:
         submodules: 'true'
-    - name: Setup & Cmake
+    - name: Configure Debug
       working-directory: deploy
       env:
         CXX: ${{matrix.cxx}}
       run: |
-        mkdir -p build
-        cd build
+        mkdir -p build/debug
+        cd build/debug
         cmake -DCMAKE_CXX_STANDARD=${{matrix.std}} \
-              -DCMAKE_BUILD_TYPE=${{matrix.build_type}} \
-              ../..
+              -DCMAKE_BUILD_TYPE=Debug \
+              ../../..
         
-    - name: Build & Run Tests
+    - name: Build & Run Debug Tests
       env:
         CTEST_OUTPUT_ON_FAILURE: 1
-      working-directory: deploy/build
+      working-directory: deploy/build/debug
       run: |
         cmake --build . --parallel 2 --target HyperBufferTest
-        ctest --output-on-failure -C ${{ matrix.build_type }} -E Sentinel
+        ctest --output-on-failure -C Debug -E Sentinel
+
+    - name: Configure Release
+      working-directory: deploy
+      env:
+        CXX: ${{matrix.cxx}}
+      run: |
+        mkdir -p build/release
+        cd build/release
+        cmake -DCMAKE_CXX_STANDARD=${{matrix.std}} \
+              -DCMAKE_BUILD_TYPE=Release \
+              ../../..
+
+    - name: Build & Run Release Tests
+      env:
+        CTEST_OUTPUT_ON_FAILURE: 1
+      working-directory: deploy/build/release
+      run: |
+        cmake --build . --parallel 2 --target HyperBufferTest
+        ctest --output-on-failure -C Release -E Sentinel
