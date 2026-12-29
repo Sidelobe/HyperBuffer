@@ -208,9 +208,7 @@ public:
     /** Explicit Assignment operator */
     StoragePolicyView& operator=(const StoragePolicyView& other)
     {
-        if (this == &other) {
-            return *this;
-        }
+        if (this == &other) { return *this; }
         
         if (Alignment == 0) {
             // NOTE: we don't use the copy ctor here to save allocation if size is equal

@@ -27,6 +27,46 @@ void observePolicyAllocation(Policy& policy)
 }
 } // namespace
 
+TEST_CASE("Storage policies: assignment operators")
+{
+    SECTION("owning") {
+        StoragePolicyOwning<int, 3, 16> policy(3, 3, 8);
+        
+        StoragePolicyOwning<int, 3, 16>& alias = policy;
+        policy = alias; // auto assignment
+        REQUIRE(policy.getDataPointer_Nx() == alias.getDataPointer_Nx());
+        
+        StoragePolicyOwning<int, 3, 16> sameGeometry(3, 3, 8);
+        policy = sameGeometry;
+        REQUIRE(policy.sizes() == sameGeometry.sizes());
+        REQUIRE(policy.getDataPointer_Nx() != sameGeometry.getDataPointer_Nx());
+        
+        StoragePolicyOwning<int, 3, 16> otherGeometry(2, 5, 8);
+        policy = otherGeometry;
+        REQUIRE(policy.sizes() == std::array<int, 3>{2, 5, 8});
+        REQUIRE(policy.getDataPointer_Nx() != otherGeometry.getDataPointer_Nx());
+    }
+
+    SECTION("view") {
+        alignas(64) int data[3*3*16] = {0};
+        StoragePolicyView<int, 3, 16> policy(data, 3, 3, 8);
+        
+        StoragePolicyView<int, 3, 16>& alias = policy;
+        policy = alias; // auto assignment
+        REQUIRE(policy.getDataPointer_Nx() == alias.getDataPointer_Nx());
+        
+        StoragePolicyView<int, 3, 16> sameGeometry(data, 3, 3, 8);
+        policy = sameGeometry;
+        REQUIRE(policy.sizes() == sameGeometry.sizes());
+        REQUIRE(policy.getDataPointer_Nx() != sameGeometry.getDataPointer_Nx());
+        
+        StoragePolicyView<int, 3, 16> otherGeometry(data, 3, 2, 8);
+        policy = otherGeometry;
+        REQUIRE(policy.sizes() == std::array<int, 3>{ 3, 2, 8});
+        REQUIRE(policy.getDataPointer_Nx() != otherGeometry.getDataPointer_Nx());
+    }
+}
+
 TEMPLATE_TEST_CASE_SIG("Storage policies: allocation failures", "",
                        ((int Alignment), Alignment), 0, 64)
 {
