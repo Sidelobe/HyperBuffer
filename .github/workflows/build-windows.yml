@@ -9,9 +9,14 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2022]
-        platform: [x64, arm64]
+        platform: [x64]
         build_type: [Debug, Release]
         std: [14]
+        include:
+          - os: windows-11-vs2026-arm
+            platform: ARM64
+            build_type: Release
+            std: 14
     steps:
       - uses: actions/checkout@v3
         with:
@@ -33,7 +38,6 @@ jobs:
 
       - name: Run tests
         working-directory: deploy/build
-        if: ${{ matrix.platform == 'x64' }}
         env:
             CTEST_OUTPUT_ON_FAILURE: 1
         run: ctest --output-on-failure -C ${{matrix.build_type}} -E Sentinel
