@@ -85,8 +85,8 @@ public:
     {
         if (alignedMem != nullptr) {
             auto storedPointerLocation = reinterpret_cast<const unsigned char*>(alignedMem) - sizeof(void*);
-            void* rawMem = nullptr;
-            std::memcpy(&rawMem, storedPointerLocation, sizeof(unsigned char*)); // retrieve original pointer
+            unsigned char* rawMem = nullptr;
+            std::memcpy(&rawMem, storedPointerLocation, sizeof(rawMem)); // retrieve original pointer
             ::operator delete(rawMem);
         }
     }
