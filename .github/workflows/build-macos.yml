@@ -5,6 +5,7 @@ jobs:
   build:
     name: ${{matrix.os}}, ${{matrix.cxx}}, C++${{matrix.std}}, Debug and Release
     runs-on: ${{matrix.os}}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:

@@ -6,6 +6,7 @@ jobs:
   build:
     name: Linux, GCC, Release, Coverage & SonarQube
     runs-on: ubuntu-22.04
+    timeout-minutes: 60
     env:
       cxx: g++-11
       cc: gcc-11
