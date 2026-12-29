@@ -18,13 +18,10 @@ jobs:
   call-build-linux:
     uses: ./.github/workflows/build-linux.yml
   call-build-macos:
-    if: ${{ always() }}
     uses: ./.github/workflows/build-macos.yml
   call-build-windows:
-    if: ${{ always() }}
     uses: ./.github/workflows/build-windows.yml
   call-build-sonarqube:
-    if: ${{ always() }}
     uses: ./.github/workflows/build-sonarqube.yml
     secrets: inherit
 
