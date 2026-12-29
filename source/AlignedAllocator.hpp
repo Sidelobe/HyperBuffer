@@ -44,7 +44,8 @@ public:
     };
 
     AlignedAllocator() noexcept = default;
-    template<typename U> AlignedAllocator(const AlignedAllocator<U, Alignment>&) noexcept {}
+    template<typename U>
+    explicit AlignedAllocator(const AlignedAllocator<U, Alignment>&) noexcept {}
 
     T* allocate(std::size_t count)
     {
@@ -83,7 +84,7 @@ public:
     void deallocate(T* alignedMem, std::size_t) noexcept
     {
         if (alignedMem != nullptr) {
-            unsigned char* storedPointerLocation = reinterpret_cast<unsigned char*>(alignedMem) - sizeof(void*);
+            auto storedPointerLocation = reinterpret_cast<unsigned char*>(alignedMem) - sizeof(void*);
             void* rawMem = nullptr;
             std::memcpy(&rawMem, storedPointerLocation, sizeof(unsigned char*)); // retrieve original pointer
             ::operator delete(rawMem);
@@ -98,18 +99,21 @@ public:
         
         return (maxRepresentableSize / sizeof(T));
     }
+    
+    // MARK: Hidden friends
+    template<typename U, std::size_t AlignmentOther>
+    friend bool operator==(const AlignedAllocator<T, Alignment>&, const AlignedAllocator<U, AlignmentOther>&) noexcept
+    {
+        return true;
+    }
+    
+    template<typename U, std::size_t AlignmentOther>
+    friend bool operator!=(const AlignedAllocator<T, Alignment>&, const AlignedAllocator<U, AlignmentOther>&) noexcept
+    {
+        return false;
+    }
+    
 };
 
-template<typename T, typename U, std::size_t Alignment>
-bool operator==(const AlignedAllocator<T, Alignment>&, const AlignedAllocator<U, Alignment>&) noexcept
-{
-    return true;
-}
-
-template<typename T, typename U, std::size_t Alignment>
-bool operator!=(const AlignedAllocator<T, Alignment>&, const AlignedAllocator<U, Alignment>&) noexcept
-{
-    return false;
-}
 
 } // namespace slb
