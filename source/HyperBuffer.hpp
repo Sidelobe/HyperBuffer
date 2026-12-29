@@ -87,7 +87,7 @@ public:
     explicit HyperBuffer(HyperBuffer<U, M, AnotherStoragePolicy>& other) : m_storage(other.m_storage) {}
     
     // MARK: dimension extents -- by design, HyperBuffer uses signed types for this
-    int size(index_type i) const { return m_storage.size(i); }
+    int size(index_type i) const { SLB_ASSERT(i>=0, "Index is < 0"); return m_storage.size(i); }
     const std::array<int, N>& sizes() const noexcept { return m_storage.sizes(); }
     int elementCount() const
     {

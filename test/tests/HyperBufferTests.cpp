@@ -257,13 +257,13 @@ TEST_CASE("HyperBuffer Tests - Construction and Data Access")
     }
     
     SECTION("External Memory Allocation (View) - aligned ") {
-        std::vector<int> preAllocData3D(3*3*8, 0);
-        HyperBufferViewAligned<int, 3, 8> buffer3D(preAllocData3D.data(), 3, 3, 8);
+        alignas(16) int preAllocData3D[3*3*8] = {0};
+        HyperBufferViewAligned<int, 3, 16> buffer3D(preAllocData3D, 3, 3, 8);
         verify3D(buffer3D);
 
         // Constructor via std::array
         std::array<int, 3> dims {3, 3, 8};
-        HyperBufferViewAligned<int, 3, 8> bufferFromStdArray(preAllocData3D.data(), dims);
+        HyperBufferViewAligned<int, 3, 16> bufferFromStdArray(preAllocData3D, dims);
         verify3D(bufferFromStdArray);
     }
 
@@ -811,9 +811,18 @@ TEST_CASE("HyperBuffer: at() is bounds-checked and does not allocate")
         HyperBuffer<int, 3> buffer(3, 3, 8);
         verify(buffer);
     }
-    SECTION("view flat") {
+    SECTION("view") {
         int data[3*3*8];
         HyperBufferView<int, 3> buffer(data, 3, 3, 8);
+        verify(buffer);
+    }
+    SECTION("owning - aligned") {
+        HyperBufferAligned<int, 3, 32> buffer(3, 3, 8);
+        verify(buffer);
+    }
+    SECTION("view - aligned") {
+        alignas(32) int data[3*3*8];
+        HyperBufferViewAligned<int, 3, 32> buffer(data, 3, 3, 8);
         verify(buffer);
     }
     SECTION("non-contiguous view") {
@@ -821,11 +830,17 @@ TEST_CASE("HyperBuffer: at() is bounds-checked and does not allocate")
         HyperBufferViewNC<int, 3> buffer(nonContiguousData, 3, 3, 8);
         verify(buffer);
     }
+    
+    // Invalid access throws
     SECTION("1D") {
         HyperBuffer<int, 1> buffer(4);
         REQUIRE_NOTHROW(buffer.at(3));
         REQUIRE_THROWS(buffer.at(4));
         REQUIRE_THROWS(buffer.at(-1));
+        const auto& constBuffer = buffer;
+        REQUIRE_THROWS(constBuffer.at(-1));
+        SLB_UNUSED(buffer);
+        SLB_UNUSED(constBuffer);
     }
     SECTION("2D") {
         HyperBuffer<int, 2> buffer(2, 4);
@@ -833,17 +848,52 @@ TEST_CASE("HyperBuffer: at() is bounds-checked and does not allocate")
         REQUIRE_THROWS(buffer.at(2, 0));
         REQUIRE_THROWS(buffer.at(0, 4));
         REQUIRE_THROWS(buffer.at(0, -1));
+        const auto& constBuffer = buffer;
+        REQUIRE_THROWS(constBuffer.at(2, 0));
+        SLB_UNUSED(buffer);
+        SLB_UNUSED(constBuffer);
     }
-    SECTION("sub-view index") {
+    SECTION("3D, sub-view index") {
         HyperBuffer<int, 3> buffer(3, 3, 8);
         REQUIRE_THROWS(buffer.subView(-1));
         REQUIRE_THROWS(buffer.subView(3));
         REQUIRE_THROWS(buffer.size(-1));
         REQUIRE_THROWS(buffer.size(3));
+        const auto& constBuffer = buffer;
+        REQUIRE_THROWS(constBuffer.at(2, 0, 8));
+        SLB_UNUSED(buffer);
+        SLB_UNUSED(constBuffer);
     }
 }
 
-TEST_CASE("HyperBuffer: out of memory")
+TEST_CASE("HyperBuffer: additional checks for aligned variants")
+{
+    using Buffer = HyperBufferAligned<int, 3, 64>;
+    using View = HyperBufferViewAligned<int, 3, 64>;
+    static_assert(!HasFlatData<Buffer>::value && !HasFlatData<View>::value, "Aligned types hide flatData");
+    static_assert(!HasFlatData<HyperBufferAligned<int, 2, alignof(int)>>::value,
+                  "Explicit natural alignment remains an aligned type");
+    
+    // Verify alignment
+    Buffer buffer(2, 3, 5);
+    for (int plane = 0; plane < 2; ++plane) {
+        for (int row = 0; row < 3; ++row) {
+            void* p = buffer[plane][row];
+            REQUIRE(TestCommon::isAlignedTo(p, 64));
+        }
+    }
+
+    alignas(64) int external[64]{};
+    HyperBufferViewAligned<int, 3, 64> externalView(external, 2, 3, 5);
+    for (int plane = 0; plane < 2; ++plane) {
+        for (int row = 0; row < 3; ++row) {
+            void* p = externalView[plane][row];
+            REQUIRE(TestCommon::isAlignedTo(p, 64));
+        }
+    }
+}
+
+TEST_CASE("HyperBuffer: out of memory behaviour")
 {
     // this test is mainly here to improve branch coverage by simulating an out-of-memory condition
     // NOTE: cannot do REQUIRE_THROWS_AS on a constructor

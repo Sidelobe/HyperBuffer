@@ -170,6 +170,9 @@ TEST_CASE("CompiletimeMath Tests")
     REQUIRE_FALSE(areAllPositive(std::vector<int>{1, -2, 3}));
     REQUIRE_FALSE(areAllPositive(std::vector<int>{5, -1}));
     REQUIRE_FALSE(areAllPositive(std::vector<int>{0}));
+    
+    REQUIRE(containsZero(std::array<int, 3>{0, 1, 2}));
+    REQUIRE_FALSE(containsZero(std::array<int, 2>{1, 2}));
 
     REQUIRE(sumOverRange(1, 0, 2, 2, 3) == 0); // zero summands
     REQUIRE(sumOverRange(2, -1, 2, 2, 3) == 0); // negative num summands
