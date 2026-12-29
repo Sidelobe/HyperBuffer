@@ -286,7 +286,7 @@ TEST_CASE("BufferGeometry Tests", "[geometry]")
 TEST_CASE("BufferGeometry Aligned Scenarios ", "[geometry]")
 {
     constexpr int N = 16;
-    constexpr int intElementBytes = static_cast<int>(sizeof(int));
+    constexpr auto intElementBytes = static_cast<int>(sizeof(int));
     BufferGeometry<3, intElementBytes, N> geometry(2, 3, 5);
     
     REQUIRE(geometry.getRequiredDataArraySize() == 48);
@@ -388,7 +388,7 @@ TEMPLATE_TEST_CASE_SIG("BufferGeometry - Aligned geometry invalid cases", "[geom
                        ((int Alignment), Alignment), 4, 8, 32, 256)
 {
     const int limit = std::numeric_limits<int>::max();
-    constexpr int intElementBytes = static_cast<int>(sizeof(int));
+    constexpr auto intElementBytes = static_cast<int>(sizeof(int));
     constexpr int elementsPerAlignment = Alignment / intElementBytes;
     
     INFO("Alginemnt: " << Alignment);

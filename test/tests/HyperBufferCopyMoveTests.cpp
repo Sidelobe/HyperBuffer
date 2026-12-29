@@ -49,7 +49,7 @@ TEMPLATE_TEST_CASE_SIG("Copy/Move a HyperBuffer with internal allocation", "",
 {
     constexpr int N = 3;
     using Buffer = HyperBuffer<int, N, StoragePolicyOwning<int, N, Alignment>>;
-    constexpr int intElementBytes = static_cast<int>(sizeof(int));
+    constexpr auto intElementBytes = static_cast<int>(sizeof(int));
     constexpr int elementsPerAlignment = Alignment > intElementBytes ? Alignment / intElementBytes : 1;
     constexpr int rowStride = ((8 - 1) / elementsPerAlignment + 1) * elementsPerAlignment;
     std::array<int, N> dims {3, 2, 8};

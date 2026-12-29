@@ -84,7 +84,8 @@ TEST_CASE("AlignedAllocator aligns vector storage")
     REQUIRE(TestCommon::isAlignedTo(values.data(), 128));
     REQUIRE(values[4] == 7);  // verify one of that data elements.
 
-    int x, y;
+    int x;
+    int y;
     {
         // Verify that accessing elements does not allocate memory
         ScopedMemorySentinel sentinel;

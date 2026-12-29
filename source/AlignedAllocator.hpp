@@ -84,7 +84,7 @@ public:
     void deallocate(T* alignedMem, std::size_t) noexcept
     {
         if (alignedMem != nullptr) {
-            auto storedPointerLocation = reinterpret_cast<unsigned char*>(alignedMem) - sizeof(void*);
+            auto storedPointerLocation = reinterpret_cast<const unsigned char*>(alignedMem) - sizeof(void*);
             void* rawMem = nullptr;
             std::memcpy(&rawMem, storedPointerLocation, sizeof(unsigned char*)); // retrieve original pointer
             ::operator delete(rawMem);
