@@ -74,17 +74,11 @@ public:
     {
         if (this == &other) { return *this; }
         
-        if (Alignment == 0) {
-            // NOTE: we don't use the copy ctor here to save allocation if size is equal
+        if (m_data.size() == other.m_data.size() && m_pointers.size() == other.m_pointers.size()) {
+            // If both data & pointer sizes are identical, reuse storage;
+            std::copy(other.m_data.begin(), other.m_data.end(), m_data.begin()); // if this throws, the original geometry remains valid
             m_bufferGeometry = other.m_bufferGeometry;
-            m_data = other.m_data;                       // no allocation if size is equal
-            m_pointers.resize(other.m_pointers.size());  // no allocation if size is equal
             m_bufferGeometry.hookupPointerArrayToData(m_data.data(), m_pointers.data());
-            
-        } else if (m_bufferGeometry.getDimensionExtents() == other.m_bufferGeometry.getDimensionExtents() &&
-                   m_data.size() == other.m_data.size()) {
-            // Identical geometry, simply copy data
-            std::copy(other.m_data.begin(), other.m_data.end(), m_data.begin());
             
         } else {
             StoragePolicyOwning copy(other);
@@ -210,25 +204,11 @@ public:
     {
         if (this == &other) { return *this; }
         
-        if (Alignment == 0) {
-            // NOTE: we don't use the copy ctor here to save allocation if size is equal
-            m_bufferGeometry = other.m_bufferGeometry;
-            m_externalData = other.m_externalData;       // no allocation if size is equal
-            m_pointers.resize(other.m_pointers.size());  // no allocation if size is equal
-            m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
-            
-        } else if (m_bufferGeometry.getDimensionExtents() == other.m_bufferGeometry.getDimensionExtents() &&
-                   m_pointers.size() == other.m_pointers.size()) {
-            // Identical geometry, simply copy data and update pointers
-            m_externalData = other.m_externalData;
-            m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
-        } else {
-            StoragePolicyView copy(other);
-            using std::swap;
-            swap(m_bufferGeometry, copy.m_bufferGeometry);
-            swap(m_externalData, copy.m_externalData);
-            m_pointers.swap(copy.m_pointers);
-        }
+        // Resize before changing the view so a potential allocation failure leaves it unchanged.
+        m_pointers.resize(other.m_pointers.size());
+        m_bufferGeometry = other.m_bufferGeometry;
+        m_externalData = other.m_externalData;
+        m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
         
         return *this;
     }
