@@ -23,7 +23,7 @@ jobs:
             echo "Ignoring malformed or prerelease tag: $GITHUB_REF_NAME"
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.tag.outputs.stable == 'true'
         with:
           ref: ${{ github.sha }}
