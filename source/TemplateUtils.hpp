@@ -22,8 +22,8 @@
 #define SLB_UNUSED(x) (void)x
 
 /* Detect if exceptions are disabled (works on GCC, Clang and MSVC) */
-#if !defined(__cpp_exceptions) && !defined(__EXCEPTIONS) && !defined(_CPPUNWIND)
-  #define SLB_EXCEPTIONS_DISABLED
+#if !defined(__cpp_exceptions) && !defined(__EXCEPTIONS) && !defined(_CPPUNWIND) && !defined(SLB_EXCEPTIONS_DISABLED)
+  #define SLB_EXCEPTIONS_DISABLED 1
 #endif
 
 /* these functions are coming in C++17, MSVC already defines them */
@@ -58,29 +58,14 @@ namespace Assertions
 {
 #ifdef SLB_EXCEPTIONS_DISABLED
     std::fprintf(stderr, "Assertion failed: %s (%s:%d) %s\n", conditionAsText, file, line, message);
+    fflush(stderr);
     std::abort(); // always terminates, regardless of NDEBUG
 #else
     throw std::runtime_error(std::string("Assertion failed: ") + conditionAsText + " (" + file + ":" + std::to_string(line) + ") " + message);
 #endif
 }
 
-/** Conditional handler, kept for compatibility with direct callers. */
-static constexpr void handleAssert(const char* conditionAsText, bool condition, const char* file, int line, const char* message = "")
-{
-    if (condition) {
-        return;
-    }
-    assertionFailed(conditionAsText, file, line, message);
-}
 } // namespace Assertions
-
-// MARK: - Element type restriction
-// Allowed element types: trivially copyable, default-constructible and trivially destructible (const/volatile qualifiers ignored)
-template<class T>
-struct is_valid_element_type : std::integral_constant<bool,
-    std::is_trivially_copyable<std::remove_cv_t<T>>::value &&
-    std::is_default_constructible<std::remove_cv_t<T>>::value &&
-    std::is_trivially_destructible<std::remove_cv_t<T>>::value> {};
 
 // MARK: - Add pointers to type
 // Recursive Template trick to add an arbitrary number of pointers to a type

@@ -5,7 +5,7 @@
 
 ```
 
-### A C++ structure to manage multi-dimensional data efficiently and safely
+### A C++14 container to manage N-dimensional data efficiently and safely.
 
 ![](https://img.shields.io/github/license/Sidelobe/Hyperbuffer)
 ![](https://img.shields.io/badge/C++14-header--only-blue.svg?style=flat&logo=c%2B%2B)
@@ -73,24 +73,23 @@ HyperBuffer is designed as a multi-dimensional counterpart to `std::array` and/o
 
 >**Note**: For the time being, dimensions are constrained to be uniform, i.e. each 'slice' in a given dimension has equal length and data type.
 
->**Note**: The element type `T` must be trivially copyable, default-constructible and trivially destructible (e.g. `int`, `float`, plain structs). Types that own resources (e.g. `std::string`, `std::vector`) are rejected at compile time.
-> `std::complex<float>` is intentionally supported and tested on our toolchains. Its trivial copyability is an implementation property before C++23, not a C++14 guarantee.
-
 Design choices were carefully weighed with the following prime directive in mind: avoid dynamic memory allocation as much as possible. This is crucial in realtime environments with a strict need for deterministic behaviour (e.g. audio processing threads). 
 
 Thanks to the chosen memory model, the entire data and pointer memory is each **allocated in a single call** (cf. documentation in [Design Details](docu/HyperBuffer%20Design%20Details.md)), thereby avoiding memory fragmentation / churn. Construction, assignment, and contiguous `subView()` creation can allocate.
 
-> **Portability note:** To keep the pointer table in a single allocation regardless of the number of dimensions, `HyperBuffer` and `HyperBufferView` deliberately rely on behaviour that standard C++ does not guarantee. Our tests exercise this memory layout across the compilers, architectures and build configurations listed above, helping us detect incompatibilities should they arise. **So please run tests with your toolchain before using ;-)**
+> **Portability note:** To keep the pointer table in a single allocation regardless of the number of dimensions, `HyperBuffer`, `HyperBufferView` and the aligned variants deliberately rely on behaviour that standard C++ does not guarantee. Our tests exercise this memory layout across the compilers, architectures and build configurations listed above, helping us detect incompatibilities should they arise. **So please run tests with your toolchain before using ;-)**
 
 ### Data Storage & Ownership Variants
 
-`HyperBuffer` comes in 3 incarnations that use different levels of ownership on the data. In multi-dimensional structures, we can differentiate between the memory required to store the pointers.
+`HyperBuffer` comes in 3 incarnations, plus two aligned variants, that use different levels of ownership on the data. In multi-dimensional structures, we can differentiate between the memory required to store the pointers.
 
 |                     | ownership                                | use case                                                                                              |
 |---------------------|------------------------------------------|-------------------------------------------------------------------------------------------------------|
 | `HyperBuffer`       | owns/allocates pointers & data                     | Storing multi-dimensional data and providing a simple and safe API to it.                                                                                                      |
 | `HyperBufferView`   | owns pointers, externally-allocated data | View for existing data in the HyperBuffer memory format (contiguous 1D memory) - e.g. a view to a sub-dimension of `HyperBuffer`                                                                          |
 | `HyperBufferViewNC` | externally-allocated pointers & data | Wrapper for existing multi-dimensional data (non-contiguous memory, e.g. `float**`); gives it the same API as `HyperBuffer` |
+
+Furthermore, `HyperBufferAligned` and `HyperBufferViewAligned` are aligned variants of their respective incarnations. The view for non-contiguous data is not applicable here.
 
 >**Note**: Behaviour on copy & move: `HyperBuffer` copies/moves the data like a normal object with data ownership. When copying `HyperBufferViewNC ` and `HyperBufferView`, however, the data is not duplicated - the copy references the original data as well.
 
@@ -113,19 +112,13 @@ The iterators are forward iterators, not random-access iterators; use `flatData(
 
 `elementCount()` returns an `int`, while `index_type` (`int`) names dimension indices and coordinates, preserving signed bounds checks.
 
+The aligned aliases retain the same API, except that `flatData()` is unavailable because the data may contain inter-row padding.
+
 Storage policies specify whether `flatData()` is available through their `is_flat_storage` property. A policy that sets it to `true` must provide const and non-const `getFlatData()` accessors.
 
 Further guarantees:
 
 * accessing data, iteration and `fill()` do not themselves allocate (element operations may allocate)
 * dynamic allocation-free move() semantics
-* (*planned*) alignment of the data (lowest-order/innermost dimension) can be specified ('owning' mode only)
-
-#### Memory Management Considerations for (Sub)Views
-While `HyperBufferViewNC` never allocates memory under any circumstances, you can see above that the `subView()` accessor allocates dynamic memory for the other variants. This is because a new N-1 `HyperBufferView` is constructed, which allocates memory for the pointers, even when the resulting view is one-dimensional.
-
-* Views do not own their scalar data, and non-contiguous views also borrow the external pointer hierarchy. That storage must remain valid while the view is used. 
-* Iterators reference their buffer or view object and do not extend its lifetime. Destruction, move, or assignment of that object invalidates its iterators; changes to or destruction of backing data or the external pointer hierarchy can also invalidate them. 
-* Subviews borrow their backing storage and must not outlive it.
-
+* optional compile-time alignment of the base data pointer and every innermost row
 

@@ -11,8 +11,8 @@
 #include <catch2/catch.hpp>
 
 /* Detect if exceptions are disabled (works on GCC, Clang and MSVC) */
-#if !defined(__cpp_exceptions) && !defined(__EXCEPTIONS) && !defined(_CPPUNWIND)
-  #define SLB_EXCEPTIONS_DISABLED
+#if !defined(__cpp_exceptions) && !defined(__EXCEPTIONS) && !defined(_CPPUNWIND) && !defined(SLB_EXCEPTIONS_DISABLED)
+  #define SLB_EXCEPTIONS_DISABLED 1
 #endif
 
 // When exceptions are disbled, we redefine catch2's REQUIRE_THROWS, so we can compile.
@@ -21,6 +21,9 @@
     #define REQUIRE_THROWS_CATCH2 REQUIRE_THROWS
     #undef REQUIRE_THROWS
     #define REQUIRE_THROWS(...)
+    #define REQUIRE_THROWS_WITH_CATCH2 REQUIRE_THROWS_WITH
+    #undef REQUIRE_THROWS_WITH
+    #define REQUIRE_THROWS_WITH(...)
     #define REQUIRE_NOTHROW_CATCH2 REQUIRE_NOTHROW
     #undef REQUIRE_NOTHROW
     #define REQUIRE_NOTHROW(...)
@@ -28,6 +31,13 @@
 
 namespace TestCommon
 {
+
+/** @returns true if the given pointer is aligned to the given number of bytes */
+static inline bool isAlignedTo(const void* ptr, std::size_t alignment)
+{
+    return ptr != nullptr && (reinterpret_cast<std::uintptr_t>(ptr) % alignment) == 0;
+}
+
 // Defined separately to make storage escape in optimized test builds; allocation elision is still permitted.
 void observeAllocation(const void* address);
 

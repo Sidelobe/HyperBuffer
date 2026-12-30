@@ -5,10 +5,11 @@ on:
 jobs:
   build:
     name: Linux, GCC, Release, Coverage & SonarQube
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     env:
-      cxx: g++-11
-      cc: gcc-11
+      cxx: g++-13
+      cc: gcc-13
     steps:
     - uses: actions/checkout@v4
       with:
@@ -19,8 +20,6 @@ jobs:
         pip3 install gcovr
         echo "Gcovr Updated!"
         gcovr --version
-        
-        # sudo apt-get install -y g++-11 gcc-11
     - name: Setup & Cmake
       working-directory: deploy
       env:
@@ -41,7 +40,7 @@ jobs:
         cd ..
         mkdir -p report
         # Generate coverage report
-        gcovr -r .. -f ../source  --exclude-unreachable-branches --exclude-throw-branches --sonarqube -o report/coverage.xml 
+        gcovr -r .. -f ../source  --gcov-ignore-parse-errors=negative_hits.warn --exclude-unreachable-branches --exclude-throw-branches --merge-lines --sonarqube -o report/coverage.xml build
         
     - name: SonarQube Scan
       uses: SonarSource/sonarqube-scan-action@v8

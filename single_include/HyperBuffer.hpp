@@ -17,7 +17,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
+#include <limits>
 #include <memory>
+#include <new>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -45,8 +47,8 @@ extern "C"
 #define SLB_UNUSED(x) (void)x
 
 /* Detect if exceptions are disabled (works on GCC, Clang and MSVC) */
-#if !defined(__cpp_exceptions) && !defined(__EXCEPTIONS) && !defined(_CPPUNWIND)
-  #define SLB_EXCEPTIONS_DISABLED
+#if !defined(__cpp_exceptions) && !defined(__EXCEPTIONS) && !defined(_CPPUNWIND) && !defined(SLB_EXCEPTIONS_DISABLED)
+  #define SLB_EXCEPTIONS_DISABLED 1
 #endif
 
 /* these functions are coming in C++17, MSVC already defines them */
@@ -81,29 +83,14 @@ namespace Assertions
 {
 #ifdef SLB_EXCEPTIONS_DISABLED
     std::fprintf(stderr, "Assertion failed: %s (%s:%d) %s\n", conditionAsText, file, line, message);
+    fflush(stderr);
     std::abort(); // always terminates, regardless of NDEBUG
 #else
     throw std::runtime_error(std::string("Assertion failed: ") + conditionAsText + " (" + file + ":" + std::to_string(line) + ") " + message);
 #endif
 }
 
-/** Conditional handler, kept for compatibility with direct callers. */
-static constexpr void handleAssert(const char* conditionAsText, bool condition, const char* file, int line, const char* message = "")
-{
-    if (condition) {
-        return;
-    }
-    assertionFailed(conditionAsText, file, line, message);
-}
 } // namespace Assertions
-
-// MARK: - Element type restriction
-// Allowed element types: trivially copyable, default-constructible and trivially destructible (const/volatile qualifiers ignored)
-template<class T>
-struct is_valid_element_type : std::integral_constant<bool,
-    std::is_trivially_copyable<std::remove_cv_t<T>>::value &&
-    std::is_default_constructible<std::remove_cv_t<T>>::value &&
-    std::is_trivially_destructible<std::remove_cv_t<T>>::value> {};
 
 // MARK: - Add pointers to type
 // Recursive Template trick to add an arbitrary number of pointers to a type
@@ -496,12 +483,23 @@ namespace slb
  * This class performs the 'geometry' calculations for certain set of dimension extents.
  * It allows multi-dimensional access to one-dimensional memory.
  *
+ * @tparam N the number of dimensions (e.g. 3 for a 3D buffer)
+ * @tparam ElementBytes the size of the element type in bytes (e.g. 4 for float). This is used to calculate padding for alignment.
+ * @tparam Alignment optional alignemnt in bytes and only relevant for the lowest-order dimension (data). Note that padding used to reach
+ *                   alignment is restricted to multiple of `ElementBytes`.
+ *
  * The underlying data model resembles two self-referencing flat (1D) arrays that contain all the pointers (for every
  * dimension except the lowest-order) and all the data (lowest-order dimension).
  */
-template<int N>
+template<int N, int ElementBytes = 1, int Alignment = 0>
 class BufferGeometry
 {
+    static_assert(N > 0, "A buffer must have at least one dimension");
+    static_assert(ElementBytes > 0, "Element size must be positive");
+    static_assert(Alignment >= 0, "Alignment must be non-negative");
+    static_assert(Alignment == 0 || (Alignment > 0 && (Alignment & (Alignment - 1)) == 0), "Alignment must be zero or a power of two");
+    static_assert(Alignment == 0 || (ElementBytes > 0 && Alignment > 0 && (Alignment % ElementBytes == 0 || ElementBytes % Alignment == 0)), "Alignment and element size must be multiples");
+
 public:
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
@@ -509,6 +507,7 @@ public:
     {
         static_assert(sizeof...(I) == N, "Incorrect number of arguments");
         SLB_ASSERT(CompiletimeMath::areAllPositive(i...), "Invalid Dimension extents");
+        validateGeometry();
     }
     
     /** Constructor that takes the extents of the dimensions as a std::array */
@@ -516,6 +515,7 @@ public:
         m_dimensionExtents(dimensionExtents)
     {
         SLB_ASSERT(CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
+        validateGeometry();
     }
     
     /** Constructor that takes the extents of the dimensions as a std::vector */
@@ -524,15 +524,27 @@ public:
         SLB_ASSERT(dimensionExtents.size() == N, "Incorrect number of dimension extents");
         std::copy(dimensionExtents.begin(), dimensionExtents.end(), m_dimensionExtents.begin());
         SLB_ASSERT(CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
+        validateGeometry();
     }
 
     const std::array<int, N>& getDimensionExtents() const noexcept { return m_dimensionExtents; }
     const int* getDimensionExtentsPointer() const noexcept { return m_dimensionExtents.data(); }
     
-    /** @return the number of required data entries (lowest-order dimension) given the configured geometry */
+    /**
+     * @return the total number of required data entries ('rows', lowest-order dimension) required for storage
+     * given the configured geometry. This includes padding elements if applicable.
+     */
     int getRequiredDataArraySize() const noexcept
     {
-        return StdArrayOperations::product(m_dimensionExtents);
+        if (Alignment == 0) {
+            return StdArrayOperations::product(m_dimensionExtents);
+        }
+        
+        if (N == 1) {
+            return m_dimensionExtents[0];
+        } else {
+            return StdArrayOperations::productCapped(N-1, m_dimensionExtents) * getNumPaddedDataElementsPerRow();
+        }
     }
     
     /** @return the number of required pointer entries given the configured geometry */
@@ -551,7 +563,7 @@ public:
         const int totalNumDataEntries = getRequiredDataArraySize();
         SLB_ASSERT(index >= 0 && index < m_dimensionExtents[0], "Index out of range");
         SLB_ASSERT(totalNumDataEntries % m_dimensionExtents[0] == 0, "Internal error in buffer geometry!");
-        return index * totalNumDataEntries / m_dimensionExtents[0];
+        return index * (totalNumDataEntries / m_dimensionExtents[0]);
     }
     
     /**
@@ -571,6 +583,9 @@ public:
     template<typename T, typename std::enable_if_t<!std::is_pointer<T>::value>* = nullptr>
     void hookupPointerArrayToData(T* dataArray, void** pointerArray) const
     {
+        SLB_ASSERT(dataArray != nullptr, "Data array must not be null");
+        SLB_ASSERT(pointerArray != nullptr, "Pointer array must not be null");
+
         if (N == 1) {
             storeSlot(pointerArray[0], dataArray);
             return;
@@ -584,12 +599,49 @@ public:
 
         // Hook up pointer that point to data (second lowest-order dimension)
         for (int i=0; i < numDataPointers; ++i) {
-            int offsetInDataArray = i * m_dimensionExtents[N-1];
+            int offsetInDataArray = i * getNumPaddedDataElementsPerRow();
             storeSlot(pointerArray[dataPointerStartOffset + i], &dataArray[offsetInDataArray]);
         }
     }
     
 private:
+    /** @returns the amount of data elements in each data dimension, including potential padding ("row stride") */
+    int getNumPaddedDataElementsPerRow() const
+    {
+        const int length = m_dimensionExtents[N-1];
+        if (Alignment == 0 || N == 1 || Alignment <= ElementBytes) {
+            return length; // No padding
+        }
+        const int elementsPerAlignment = std::max(1, Alignment / ElementBytes); // at least 1
+        const int remainder = length % elementsPerAlignment;
+        if (remainder == 0) {
+            return length; // already aligned through geometry, no padding required
+        } else {
+            const int padding = elementsPerAlignment - remainder;
+            SLB_ASSERT(length <= std::numeric_limits<int>::max() - padding,
+                       "Data length with added padding exceeds supported index range");
+            return length + padding;
+        }
+    }
+    
+    /** Ensure data and pointer table sizes fit the int-based geometry calculations. Sanity checks, basically */
+    void validateGeometry() const
+    {
+        const int limit = std::numeric_limits<int>::max();
+        const int numPaddedDataElementsPerRow = getNumPaddedDataElementsPerRow();
+        
+        int pointers = 0;
+        int dataElements = 1;
+        for (int d = 0; d < N-1; ++d) {
+            const int extent = m_dimensionExtents[d];
+            SLB_ASSERT(dataElements <= limit / extent, "Data buffer exceeds supported index range");
+            dataElements *= extent;
+            SLB_ASSERT(pointers <= limit - dataElements, "Pointer table exceeds supported index range");
+            pointers += dataElements;
+        }
+        SLB_ASSERT(dataElements <= limit / numPaddedDataElementsPerRow, "Aligned buffer exceeds supported index range");
+    }
+
     /** Stores a pointer into a slot via memcpy (avoids strict-aliasing violations) */
     template<typename P>
     static void storeSlot(void*& slot, P pointer) noexcept
@@ -627,6 +679,118 @@ private:
 
 } // namespace slb
 
+// MARK: -------- AlignedAllocator.hpp --------
+//
+//  ╦ ╦┬ ┬┌─┐┌─┐┬─┐  ╔╗ ┬ ┬┌─┐┌─┐┌─┐┬─┐
+//  ╠═╣└┬┘├─┘├┤ ├┬┘  ╠╩╗│ │├┤ ├┤ ├┤ ├┬┘
+//  ╩ ╩ ┴ ┴  └─┘┴└─  ╚═╝└─┘└  └  └─┘┴└─
+//
+//  © 2023-2027 Lorenz Bucher - all rights reserved
+//  https://github.com/Sidelobe/HyperBuffer
+
+
+
+
+namespace slb
+{
+
+template<typename T, std::size_t Alignment>
+class AlignedAllocator
+{
+    // Aligment requirements & sanity checking
+    static_assert(Alignment != 0 && (Alignment & (Alignment - 1)) == 0, "Alignment must be a non-zero power of two");
+    static_assert(Alignment >= alignof(T), "Alignment must match element type");
+    static_assert(Alignment % sizeof(T) == 0 || sizeof(T) % Alignment == 0, "Alignment and element size must be multiples");
+    static constexpr std::size_t m_effectiveAlignment = Alignment < alignof(T) ? alignof(T) : Alignment;
+    static_assert(m_effectiveAlignment-1 <= std::numeric_limits<std::size_t>::max() - sizeof(void*), "Alignment is too large");
+
+public:
+    using value_type = T;
+    using size_type = std::size_t;
+    using difference_type = std::ptrdiff_t;
+    using is_always_equal = std::true_type;
+    using propagate_on_container_move_assignment = std::true_type;
+    using propagate_on_container_swap = std::true_type;
+
+    template<typename U> struct rebind {
+        using other = AlignedAllocator<U, Alignment>;
+    };
+
+    AlignedAllocator() noexcept = default;
+    template<typename U>
+    explicit AlignedAllocator(const AlignedAllocator<U, Alignment>&) noexcept {}
+
+    T* allocate(std::size_t count)
+    {
+        if (count == 0) {
+            return nullptr;
+        }
+        if (count > max_size()) {
+            std::fprintf(stderr, "Aligned allocation size overflow, cannot allocate %lu bytes!\n", count);
+            fflush(stderr);
+        #ifdef SLB_EXCEPTIONS_DISABLED
+            std::abort();
+        #else
+            throw std::bad_alloc();
+        #endif
+        }
+
+        const std::size_t numBytes = count * sizeof(T);
+        
+        // Allocate additinal room for alignment sacrifice + 1 slot for the original pointer (so we can free the memory later)
+        std::size_t memSize = numBytes + (m_effectiveAlignment - 1);
+        auto rawMem = static_cast<unsigned char*>(::operator new(memSize + sizeof(void*)));
+        
+        void* usableMemStart = rawMem + sizeof(void*); // Skip 1 slot (for 'raw' pointer)
+        
+        void* memArea = usableMemStart; // will be overwritten by std::align to the same as return value
+        std::size_t space = memSize;    // will be decreased by std::align by the num of bytes needed to perform alignment
+        void* alignedMem = std::align(m_effectiveAlignment, numBytes, memArea, space);
+        SLB_ASSERT(alignedMem != nullptr, "Unable to satisfy requested alignment");
+        
+        unsigned char* oneSlotBeforeAlignedMem = static_cast<unsigned char*>(alignedMem) - sizeof(void*);
+        std::memcpy(oneSlotBeforeAlignedMem, &rawMem, sizeof(void*)); // store original pointer
+        
+        return reinterpret_cast<T*>(alignedMem);
+    }
+
+    void deallocate(T* alignedMem, std::size_t) noexcept
+    {
+        if (alignedMem != nullptr) {
+            auto storedPointerLocation = reinterpret_cast<const unsigned char*>(alignedMem) - sizeof(void*);
+            unsigned char* rawMem = nullptr;
+            std::memcpy(&rawMem, storedPointerLocation, sizeof(rawMem)); // retrieve original pointer
+            ::operator delete(rawMem);
+        }
+    }
+
+    std::size_t max_size() const noexcept
+    {
+        const std::size_t sacrifice = sizeof(void*) + m_effectiveAlignment - 1; // part that is 'sacrificed' to satisfy alignment
+        std::size_t maxRepresentableSize = std::numeric_limits<std::size_t>::max() - sacrifice;
+        maxRepresentableSize = std::min(maxRepresentableSize, static_cast<std::size_t>(std::numeric_limits<std::ptrdiff_t>::max()));
+        
+        return (maxRepresentableSize / sizeof(T));
+    }
+    
+    // MARK: Hidden friends
+    template<typename U, std::size_t AlignmentOther>
+    friend bool operator==(const AlignedAllocator<T, Alignment>&, const AlignedAllocator<U, AlignmentOther>&) noexcept
+    {
+        return true;
+    }
+    
+    template<typename U, std::size_t AlignmentOther>
+    friend bool operator!=(const AlignedAllocator<T, Alignment>&, const AlignedAllocator<U, AlignmentOther>&) noexcept
+    {
+        return false;
+    }
+    
+};
+
+
+} // namespace slb
+
 // MARK: -------- HyperBufferStoragePolicies.hpp --------
 //
 //  ╦ ╦┬ ┬┌─┐┌─┐┬─┐  ╔╗ ┬ ┬┌─┐┌─┐┌─┐┬─┐
@@ -642,7 +806,7 @@ private:
 namespace slb
 {
 
-template<typename T, int N> class StoragePolicyView; // forward declaration
+template<typename T, int N, int Alignment> class StoragePolicyView; // forward declaration
 
 /**
  *  Native memory model for HyperBuffer: full ownership of data and pointer memory.
@@ -653,19 +817,24 @@ template<typename T, int N> class StoragePolicyView; // forward declaration
  *
  *  - Template parameters: T=data type (e.g. float),  N=dimension (e.g. 3)
  */
-template<typename T, int N>
+template<typename T, int N, int Alignment = 0>
 class StoragePolicyOwning
 {
-    static_assert(is_valid_element_type<T>::value,
-                  "HyperBuffer element type must be trivially copyable, default-constructible and trivially destructible");
-
+    static_assert(sizeof(T) <= static_cast<std::size_t>(std::numeric_limits<int>::max()), "Element size must fit BufferGeometry's int parameter");
+    static_assert(Alignment >= 0, "Alignment must be non-negative");
+    static_assert(Alignment == 0 || (Alignment > 0 && static_cast<std::size_t>(Alignment) >= alignof(T)), "Alignment must satisfy alignof(T)");
+    static_assert(Alignment == 0 || (Alignment > 0 &&
+                  (static_cast<std::size_t>(Alignment) % sizeof(T) == 0 || sizeof(T) % static_cast<std::size_t>(Alignment) == 0)),
+                  "Alignment and element size must divide one another");
     using size_type                 = int;
     using pointer_type              = typename add_pointers_to_type<T, N>::type;
     using const_pointer_type        = typename add_const_pointers_to_type<T, N>::type;
+    using data_storage_type         = std::conditional_t<Alignment <= 0, std::vector<T>,
+                                                                         std::vector<T, AlignedAllocator<T, Alignment>> >;
 
 public:
-    static constexpr bool is_flat_storage = true;
-    using SubBufferPolicy = StoragePolicyView<T, N-1>; // SubBuffers of an 'owning' are always a 'view' !
+    static constexpr bool is_flat_storage = Alignment == 0;
+    using SubBufferPolicy = StoragePolicyView<T, N-1, Alignment>; // SubBuffers of an 'owning' are always a 'view' !
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
@@ -689,12 +858,22 @@ public:
     /** Explicit Assignment operator */
     StoragePolicyOwning& operator=(const StoragePolicyOwning& other)
     {
-        if (this != &other) {
+        if (this == &other) { return *this; }
+        
+        if (m_data.size() == other.m_data.size() && m_pointers.size() == other.m_pointers.size()) {
+            // If both data & pointer sizes are identical, reuse storage;
+            std::copy(other.m_data.begin(), other.m_data.end(), m_data.begin()); // if this throws, the original geometry remains valid
             m_bufferGeometry = other.m_bufferGeometry;
-            m_data = other.m_data;                       // no allocation if size is equal
-            m_pointers.resize(other.m_pointers.size());  // no allocation if size is equal
             m_bufferGeometry.hookupPointerArrayToData(m_data.data(), m_pointers.data());
+            
+        } else {
+            StoragePolicyOwning copy(other);
+            using std::swap;
+            swap(m_bufferGeometry, copy.m_bufferGeometry);
+            m_data.swap(copy.m_data);
+            m_pointers.swap(copy.m_pointers);
         }
+        
         return *this;
     }
 
@@ -731,13 +910,13 @@ private:
     }
 
 private:
-    friend class StoragePolicyView<T, N>;
+    friend class StoragePolicyView<T, N, Alignment>;
     
     /** Handles the geometry (organization) of the data memory, enabling multi-dimensional access to it */
-    BufferGeometry<N> m_bufferGeometry;
+    BufferGeometry<N, static_cast<int>(sizeof(T)), Alignment> m_bufferGeometry;
     
     /** All the data (innermost dimension) is stored in a 1D structure and access with offsets to simulate multi-dimensionality */
-    std::vector<T> m_data;
+    data_storage_type m_data;
     
     /** All but the innermost dimensions consist of pointers only, which are stored in a 1D structure as well */
     std::vector<void*> m_pointers;
@@ -754,19 +933,22 @@ private:
  *
  *  - Template parameters: T=data type (e.g. float),  N=dimension (e.g. 3)
  */
-template<typename T, int N>
+template<typename T, int N, int Alignment = 0>
 class StoragePolicyView
 {
-    static_assert(is_valid_element_type<T>::value,
-                  "HyperBuffer element type must be trivially copyable, default-constructible and trivially destructible");
-
+    static_assert(sizeof(T) <= static_cast<std::size_t>(std::numeric_limits<int>::max()), "Element size must fit BufferGeometry's int parameter");
+    static_assert(Alignment >= 0, "Alignment must be non-negative");
+    static_assert(Alignment == 0 || (Alignment > 0 && static_cast<std::size_t>(Alignment) >= alignof(T)), "Alignment must satisfy alignof(T)");
+    static_assert(Alignment == 0 || (Alignment > 0 &&
+                  (static_cast<std::size_t>(Alignment) % sizeof(T) == 0 || sizeof(T) % static_cast<std::size_t>(Alignment) == 0)),
+                  "Alignment and element size must divide one another");
     using size_type                 = int;
     using pointer_type              = typename add_pointers_to_type<T, N>::type;
     using const_pointer_type        = typename add_const_pointers_to_type<T, N>::type;
     
 public:
-    static constexpr bool is_flat_storage = true;
-    using SubBufferPolicy = StoragePolicyView<T, N-1>;
+    static constexpr bool is_flat_storage = Alignment == 0;
+    using SubBufferPolicy = StoragePolicyView<T, N-1, Alignment>;
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
@@ -776,11 +958,17 @@ public:
         m_pointers(m_bufferGeometry.getRequiredPointerArraySize())
     {
         SLB_ASSERT(m_externalData != nullptr);
+        if (Alignment != 0) {
+            void* aligned = m_externalData;
+            std::size_t space = 1;
+            SLB_ASSERT(std::align(static_cast<std::size_t>(Alignment), 1, aligned, space) != nullptr && aligned == m_externalData,
+                       "External data pointer does not satisfy requested alignment");
+        }
         m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
     }
 
     /** Constructor that takes an existing (owning) Buffer and creates a (non-owning) View from it */
-    explicit StoragePolicyView(StoragePolicyOwning<T, N>& owningBufferPolicy) :
+    explicit StoragePolicyView(StoragePolicyOwning<T, N, Alignment>& owningBufferPolicy) :
         m_bufferGeometry(owningBufferPolicy.sizes()),
         m_externalData(owningBufferPolicy.getRawData()),
         m_pointers(m_bufferGeometry.getRequiredPointerArraySize())
@@ -800,13 +988,14 @@ public:
     /** Explicit Assignment operator */
     StoragePolicyView& operator=(const StoragePolicyView& other)
     {
-        if (this != &other) {
-            m_bufferGeometry = other.m_bufferGeometry;
-            m_externalData = other.m_externalData;
-            m_pointers.resize(other.m_pointers.size());  // no allocation if size is equal
-            
-            m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
-        }
+        if (this == &other) { return *this; }
+        
+        // Resize before changing the view so a potential allocation failure leaves it unchanged.
+        m_pointers.resize(other.m_pointers.size());
+        m_bufferGeometry = other.m_bufferGeometry;
+        m_externalData = other.m_externalData;
+        m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
+        
         return *this;
     }
 
@@ -834,7 +1023,7 @@ public:
     
 private:
     /** Handles the geometry (organization) of the data memory, enabling multi-dimensional access to it */
-    BufferGeometry<N> m_bufferGeometry;
+    BufferGeometry<N, static_cast<int>(sizeof(T)), Alignment> m_bufferGeometry;
     
     /** Pointer to the externally-allocated data memory */
     T* m_externalData;
@@ -857,9 +1046,6 @@ private:
 template<typename T, int N>
 class StoragePolicyViewNonContiguous
 {
-    static_assert(is_valid_element_type<T>::value,
-                  "HyperBuffer element type must be trivially copyable, default-constructible and trivially destructible");
-
     using size_type                 = int;
     using pointer_type              = typename add_pointers_to_type<T, N>::type;
     using const_pointer_type        = typename add_const_pointers_to_type<T, N>::type;
@@ -1082,6 +1268,7 @@ private:
 #define SLB_FOR_N1 template<int M=N, std::enable_if_t<(M==1), int> = 0>
 #define SLB_FOR_NX template<int M=N, std::enable_if_t<(M>1), int> = 0>
 #define SLB_FOR_FLAT_STORAGE template<class P = StoragePolicy, std::enable_if_t<std::is_same<P, StoragePolicy>::value && P::is_flat_storage, int> = 0>
+#define SLB_FOR_ALIGNED_STORAGE template<class P = StoragePolicy, std::enable_if_t<std::is_same<P, StoragePolicy>::value && P::is_aligned_storage, int> = 0>
 
 // For N>1 and any number / exactly N-1 variable arguments
 #define SLB_FOR_NX_V template<int M=N, typename... I, std::enable_if_t<(M>1 && sizeof...(I)<M-1), int> = 0>
@@ -1099,15 +1286,14 @@ namespace slb
  *      -# 'Owning' (default): uses the native memory model and has full ownership of the multi-dimensional data
  *      -# 'View': same memory model as 'owning', but without ownership: uses an externally-allocated 1-D data block
  *      -# 'Non-Contiguous View': uses externally-allocated non-contiguously allocated data
+ *    Optional aligned owning and view aliases are available as HyperBufferAligned<T,N,Alignment> and
+ *    HyperBufferViewAligned<T,N,Alignment>.
  *
  *  - Allocation may occur during construction, assignment, and when calling subView().
  */
 template<typename T, int N, class StoragePolicy = StoragePolicyOwning<T, N>>
 class HyperBuffer
 {
-    static_assert(is_valid_element_type<T>::value,
-                  "HyperBuffer element type must be trivially copyable, default-constructible and trivially destructible");
-
     using multidim_pointer_type       = typename add_pointers_to_type<T, N>::type;
     using multidim_const_pointer_type = typename add_const_pointers_to_type<T, N>::type;
     using subdim_pointer_type         = typename remove_pointers_from_type<multidim_pointer_type, 1>::type;
@@ -1145,7 +1331,7 @@ public:
     explicit HyperBuffer(HyperBuffer<U, M, AnotherStoragePolicy>& other) : m_storage(other.m_storage) {}
     
     // MARK: dimension extents -- by design, HyperBuffer uses signed types for this
-    int size(index_type i) const { return m_storage.size(i); }
+    int size(index_type i) const { SLB_ASSERT(i>=0, "Index is < 0"); return m_storage.size(i); }
     const std::array<int, N>& sizes() const noexcept { return m_storage.sizes(); }
     int elementCount() const
     {
@@ -1252,6 +1438,26 @@ using HyperBufferView = HyperBuffer<T, N, StoragePolicyView <T, N>>;
 template<typename T, int N>
 using HyperBufferViewNC = HyperBuffer<T, N, StoragePolicyViewNonContiguous <T, N>>;
 
+namespace detail
+{
+template<typename T, int N, int Alignment>
+struct AlignedStorageSelection
+{
+    static_assert(Alignment > 0 && (Alignment & (Alignment - 1)) == 0, "Alignment must be a non-zero power of two");
+    static_assert(Alignment > 0 && static_cast<std::size_t>(Alignment) >= alignof(T), "Alignment must match element type");
+    static_assert(Alignment > 0 && (static_cast<std::size_t>(Alignment) % sizeof(T) == 0 ||
+                                   sizeof(T) % static_cast<std::size_t>(Alignment) == 0), "Alignment and element size must be multiples");
+    using Owning = StoragePolicyOwning<T, N, Alignment>;
+    using View = StoragePolicyView<T, N, Alignment>;
+};
+} // namespace detail
+
+template<typename T, int N, int Alignment>
+using HyperBufferAligned = HyperBuffer<T, N, typename detail::AlignedStorageSelection<T, N, Alignment>::Owning>;
+
+template<typename T, int N, int Alignment>
+using HyperBufferViewAligned = HyperBuffer<T, N, typename detail::AlignedStorageSelection<T, N, Alignment>::View>;
+
 } // namespace slb
 
 // These helper macros are only needed within the class definition above
@@ -1259,3 +1465,4 @@ using HyperBufferViewNC = HyperBuffer<T, N, StoragePolicyViewNonContiguous <T, N
 #undef SLB_FOR_NX
 #undef SLB_FOR_NX_V
 #undef SLB_FOR_NX_N
+#undef SLB_FOR_ALIGNED_STORAGE

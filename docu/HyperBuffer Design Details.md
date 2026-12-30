@@ -5,7 +5,7 @@
 
 ```
 
-### A C++ structure to manage multi-dimensional data efficiently and safely
+### A C++14 container to manage N-dimensional data efficiently and safely.
 
 ![](https://img.shields.io/github/license/Sidelobe/Hyperbuffer)
 ![](https://img.shields.io/badge/C++14-header--only-blue.svg?style=flat&logo=c%2B%2B)
@@ -42,6 +42,23 @@ For a `HyperBuffer<float, 3>(2, 4, 5)` this would mean:
 
 * `2*4*5 * sizeof(float) = 160 Bytes` for the data
 * `(2 + 2*4) * sizeof(float*) = 80 Bytes` for the pointers (on a 64-bit machine)
+
+# Optional Data Alignment
+
+`HyperBufferAligned<T, N, Alignment>` and `HyperBufferViewAligned<T, N, Alignment>` align every data dimension ('innermost row') by a specified amount of bytes. `Alignment` is a non-zero power of two supported by the implementation, at least `alignof(T)`; it must divide `sizeof(T)` or be divisible by it. The data may thus contain padding, which is not visited by indexing or iteration.
+
+An aligned view borrows an already-aligned array with existing `T` objects for the padded layout.
+
+> **Portability note:** The custom allocator relies on the retroactive object-lifetime rules in [P0593R6](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2020/p0593r6.html) for the array used by vector. Strict pre-defect-report C++14 does not establish that array lifetime. Toolchain support for this design has not yet been verified.
+
+# Memory Management Considerations for (Sub)Views
+While `HyperBufferViewNC` never allocates memory under any circumstances, you can see above that the `subView()` accessor allocates dynamic memory for the other variants. This is because a new N-1 `HyperBufferView` is constructed, which allocates memory for the pointers, even when the resulting view is one-dimensional.
+
+* Views do not own their scalar data, and non-contiguous views also borrow the external pointer hierarchy. That storage must remain valid while the view is used. 
+* Iterators reference their buffer or view object and do not extend its lifetime. Destruction, move, or assignment of that object invalidates its iterators; changes to or destruction of backing data or the external pointer hierarchy can also invalidate them. 
+* Subviews borrow their backing storage and must not outlive it.
+
+
 
 
 # Lessons Learned: Unwanted Dynamic Memory (De-)Allocation

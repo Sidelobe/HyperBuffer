@@ -5,6 +5,7 @@ jobs:
   build:
     name: Linux, ${{matrix.name}}
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -59,20 +60,20 @@ jobs:
             build_type: Debug
             run_tests: true
             cxxflags: -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
-          - name: g++-16, C++17, Debug, compile only
+          - name: g++-16, C++17, Debug
             cxx: g++-16
             cc: gcc-16
             other_pkgs: g++-16 gcc-16
             std: 17
             build_type: Debug
-            run_tests: false
-          - name: g++-16, C++20, Debug, compile only
+            run_tests: true
+          - name: g++-16, C++20, Debug
             cxx: g++-16
             cc: gcc-16
             other_pkgs: g++-16 gcc-16
             std: 20
             build_type: Debug
-            run_tests: false
+            run_tests: true
 
     steps:
     - uses: actions/checkout@v4
@@ -101,7 +102,7 @@ jobs:
         
     - name: Build
       working-directory: deploy/build
-      run: cmake --build . --parallel 2
+      run: cmake --build . --parallel 2 --target HyperBufferTest
 
     - name: Run Tests
       if: matrix.run_tests

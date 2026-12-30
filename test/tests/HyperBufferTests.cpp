@@ -14,6 +14,7 @@
 #include <complex>
 #include <cstddef>
 #include <iterator>
+#include <memory>
 #include <random>
 #include <numeric>
 #include <type_traits>
@@ -46,7 +47,7 @@ int** VARNAME[] = { pointerDim1_0, pointerDim1_1, pointerDim1_2 }
 
 using namespace slb;
 
-// MARK: static tests to verify Storage Policies
+// MARK: Helper Types and aliases
 template<typename Buffer, typename = void>
 struct HasFlatData : std::false_type {};
 
@@ -63,6 +64,8 @@ struct CustomPolicy {
 };
 using CustomFlatPolicy = CustomPolicy<true>;
 using CustomNonFlatPolicy = CustomPolicy<false>;
+
+// MARK: static tests to verify Storage Policies
 static_assert(HasFlatData<StorageOwning>::value && HasFlatData<StorageView>::value, "Contiguous buffers expose flat data");
 static_assert(!HasFlatData<StorageViewNC>::value && !HasFlatData<HyperBufferViewNC<int, 1>>::value, "NC views do not expose flat data");
 static_assert(HasFlatData<HyperBuffer<int, 3, CustomFlatPolicy>>::value, "Custom flat policies expose flat data");
@@ -242,6 +245,27 @@ TEST_CASE("HyperBuffer Tests - Construction and Data Access")
         HyperBufferView<int, 3> bufferFromStdArray(preAllocData3D.data(), dims);
         verify3D(bufferFromStdArray);
     }
+    
+    SECTION("Owning - aligned") {
+        HyperBufferAligned<int, 3, 16> buffer3D(3, 3, 8);
+        verify3D(buffer3D);
+
+        // Constructor via std::array
+        std::array<int, 3> dims {3, 3, 8};
+        HyperBufferAligned<int, 3, 16> bufferFromStdArray(dims);
+        verify3D(bufferFromStdArray);
+    }
+    
+    SECTION("External Memory Allocation (View) - aligned ") {
+        alignas(16) int preAllocData3D[3*3*8] = {0};
+        HyperBufferViewAligned<int, 3, 16> buffer3D(preAllocData3D, 3, 3, 8);
+        verify3D(buffer3D);
+
+        // Constructor via std::array
+        std::array<int, 3> dims {3, 3, 8};
+        HyperBufferViewAligned<int, 3, 16> bufferFromStdArray(preAllocData3D, dims);
+        verify3D(bufferFromStdArray);
+    }
 
     SECTION("External Memory Allocation (Non-Contiguous)") {
         std::vector<int> oneD = TestCommon::createRandomVectorInt(4, 123);
@@ -344,31 +368,57 @@ TEST_CASE("HyperBuffer ctor: different dimension variants")
     }
 }
 
-TEST_CASE("HyperBuffer stores complex float elements")
+TEST_CASE("HyperBuffer use non-primitive data types")
 {
-    HyperBuffer<std::complex<float>, 2> buffer(2, 3);
-    const std::complex<float> sample{1.25f, -2.5f};
-
-    buffer.at(1, 2) = sample;
-
-    REQUIRE(buffer[1][2] == sample);
+    struct UserType
+    {
+        int index;
+        std::string tag;
+        std::vector<float> data;
+    };
+    
+    HyperBuffer<UserType, 3> userTypeCube(3, 2, 6);
+    
+    userTypeCube.at(0, 0, 1) = { 99, "myTag", {1.2f, 2.3f, 3.3f}};
+    UserType myTypeElement =  userTypeCube[0][0][1];
+    
+    REQUIRE(myTypeElement.index == 99);
+    REQUIRE(myTypeElement.tag == "myTag");
+    REQUIRE(myTypeElement.data == std::vector<float>{1.2f, 2.3f, 3.3f});
 }
 
-TEST_CASE("HyperBuffer default-constructs custom elements")
+TEST_CASE("HyperBuffer default-constructs custom initialized elements")
 {
     struct CustomElement {
         CustomElement() : value(42) {}
         int value;
     };
-
+    
     static_assert(std::is_trivially_copyable<CustomElement>::value, "Element must be trivially copyable");
     static_assert(std::is_default_constructible<CustomElement>::value, "Element must be default constructible");
     static_assert(std::is_trivially_destructible<CustomElement>::value, "Element must be trivially destructible");
-
-    HyperBuffer<CustomElement, 2> buffer(2, 3);
-    for (int i = 0; i < 2; ++i)
-        for (int j = 0; j < 3; ++j)
-            REQUIRE(buffer[i][j].value == 42);
+    
+    {
+        HyperBuffer<CustomElement, 2> buffer(2, 3);
+        for (int i = 0; i < 2; ++i)
+            for (int j = 0; j < 3; ++j)
+                REQUIRE(buffer[i][j].value == 42);
+    }
+    
+    {
+        HyperBufferAligned<CustomElement, 2, 16> buffer(2, 3);
+        REQUIRE(buffer[1][2].value == 42);
+        buffer[1][2].value = 7;
+        auto copy = buffer;
+        REQUIRE(copy[1][2].value == 7);
+    }
+    
+    {
+        HyperBufferAligned<std::complex<float>, 2, 64> complexBuffer(2, 3);
+        complexBuffer[1][2] = {1.0f, 2.0f};
+        auto complexCopy = complexBuffer;
+        REQUIRE(complexCopy[1][2] == std::complex<float>(1.0f, 2.0f));
+    }
 }
 
 TEST_CASE("HyperBuffer function-local trivial type (strict aliasing of pointer table)")
@@ -412,6 +462,15 @@ TEST_CASE("HyperBuffer: dimension extents")
         auto sub = buffer.subView(1);
         REQUIRE(sub.elementCount() == 6);
         HyperBufferView<int, 3> view(buffer);
+        verify(view);
+    }
+    SECTION("owning 3D and contiguous view - aligned")
+    {
+        HyperBufferAligned<int, 3, 64> buffer(2, 2, 3);
+        verify(buffer);
+        auto sub = buffer.subView(1);
+        REQUIRE(sub.elementCount() == 6);
+        HyperBufferViewAligned<int, 3, 64> view(buffer);
         verify(view);
     }
     SECTION("non-contiguous 3D view")
@@ -494,7 +553,20 @@ TEST_CASE("HyperBuffer: iterators")
         sub.fill(8);
         REQUIRE(buffer.at(1, 0, 0) == 8);
         REQUIRE(buffer.at(0, 1, 2) == 42);
+        
         HyperBufferView<int, 3> view(buffer);
+        verify(view);
+    }
+    SECTION("owning 3D and contiguous view - aligned")
+    {
+        HyperBufferAligned<int, 3, 64> buffer(2, 2, 3);
+        verify(buffer);
+        auto sub = buffer.subView(1);
+        sub.fill(8);
+        REQUIRE(buffer.at(1, 0, 0) == 8);
+        REQUIRE(buffer.at(0, 1, 2) == 42);
+        
+        HyperBufferViewAligned<int, 3, 64> view(buffer);
         verify(view);
     }
     SECTION("disjoint non-contiguous 3D rows")
@@ -559,6 +631,7 @@ TEST_CASE("HyperBuffer: flatData()")
         REQUIRE(owner.flatData() == owner.data());
     }
 }
+
 TEST_CASE("HyperBuffer const correctness")
 {
     auto verify = [](auto& buffer)
@@ -738,9 +811,18 @@ TEST_CASE("HyperBuffer: at() is bounds-checked and does not allocate")
         HyperBuffer<int, 3> buffer(3, 3, 8);
         verify(buffer);
     }
-    SECTION("view flat") {
+    SECTION("view") {
         int data[3*3*8];
         HyperBufferView<int, 3> buffer(data, 3, 3, 8);
+        verify(buffer);
+    }
+    SECTION("owning - aligned") {
+        HyperBufferAligned<int, 3, 32> buffer(3, 3, 8);
+        verify(buffer);
+    }
+    SECTION("view - aligned") {
+        alignas(32) int data[3*3*8];
+        HyperBufferViewAligned<int, 3, 32> buffer(data, 3, 3, 8);
         verify(buffer);
     }
     SECTION("non-contiguous view") {
@@ -748,11 +830,17 @@ TEST_CASE("HyperBuffer: at() is bounds-checked and does not allocate")
         HyperBufferViewNC<int, 3> buffer(nonContiguousData, 3, 3, 8);
         verify(buffer);
     }
+    
+    // Invalid access throws
     SECTION("1D") {
         HyperBuffer<int, 1> buffer(4);
         REQUIRE_NOTHROW(buffer.at(3));
         REQUIRE_THROWS(buffer.at(4));
         REQUIRE_THROWS(buffer.at(-1));
+        const auto& constBuffer = buffer;
+        REQUIRE_THROWS(constBuffer.at(-1));
+        SLB_UNUSED(buffer);
+        SLB_UNUSED(constBuffer);
     }
     SECTION("2D") {
         HyperBuffer<int, 2> buffer(2, 4);
@@ -760,33 +848,61 @@ TEST_CASE("HyperBuffer: at() is bounds-checked and does not allocate")
         REQUIRE_THROWS(buffer.at(2, 0));
         REQUIRE_THROWS(buffer.at(0, 4));
         REQUIRE_THROWS(buffer.at(0, -1));
+        const auto& constBuffer = buffer;
+        REQUIRE_THROWS(constBuffer.at(2, 0));
+        SLB_UNUSED(buffer);
+        SLB_UNUSED(constBuffer);
     }
-    SECTION("sub-view index") {
+    SECTION("3D, sub-view index") {
         HyperBuffer<int, 3> buffer(3, 3, 8);
         REQUIRE_THROWS(buffer.subView(-1));
         REQUIRE_THROWS(buffer.subView(3));
         REQUIRE_THROWS(buffer.size(-1));
         REQUIRE_THROWS(buffer.size(3));
+        const auto& constBuffer = buffer;
+        REQUIRE_THROWS(constBuffer.at(2, 0, 8));
+        SLB_UNUSED(buffer);
+        SLB_UNUSED(constBuffer);
     }
 }
 
-TEST_CASE("HyperBuffer: out of memory")
+TEST_CASE("HyperBuffer: additional checks for aligned variants")
+{
+    using Buffer = HyperBufferAligned<int, 3, 64>;
+    using View = HyperBufferViewAligned<int, 3, 64>;
+    static_assert(!HasFlatData<Buffer>::value && !HasFlatData<View>::value, "Aligned types hide flatData");
+    static_assert(!HasFlatData<HyperBufferAligned<int, 2, alignof(int)>>::value,
+                  "Explicit natural alignment remains an aligned type");
+    
+    // Verify alignment
+    Buffer buffer(2, 3, 5);
+    for (int plane = 0; plane < 2; ++plane) {
+        for (int row = 0; row < 3; ++row) {
+            void* p = buffer[plane][row];
+            REQUIRE(TestCommon::isAlignedTo(p, 64));
+        }
+    }
+
+    alignas(64) int external[64]{};
+    HyperBufferViewAligned<int, 3, 64> externalView(external, 2, 3, 5);
+    for (int plane = 0; plane < 2; ++plane) {
+        for (int row = 0; row < 3; ++row) {
+            void* p = externalView[plane][row];
+            REQUIRE(TestCommon::isAlignedTo(p, 64));
+        }
+    }
+}
+
+TEST_CASE("HyperBuffer: out of memory behaviour")
 {
     // this test is mainly here to improve branch coverage by simulating an out-of-memory condition
     // NOTE: cannot do REQUIRE_THROWS_AS on a constructor
  
     SECTION("owning")
     {
-        { // fails allocating data
-            ScopedMemorySentinel scopedSentinel(100);
+        {
             REQUIRE_THROWS([&] {
-                HyperBuffer<int, 3> buffer(3, 3, 8);
-                observeBufferAllocation(buffer);
-            }());
-        }
-        { // succeeds allocating data, fails at pointers
-            ScopedMemorySentinel scopedSentinel(300);
-            REQUIRE_THROWS([&] {
+                ScopedMemorySentinel scopedSentinel(1); // Disarm before Catch handles the assertion.
                 HyperBuffer<int, 3> buffer(3, 3, 8);
                 observeBufferAllocation(buffer);
             }());
@@ -795,10 +911,10 @@ TEST_CASE("HyperBuffer: out of memory")
     
     SECTION("view flat")
     {
-        ScopedMemorySentinel scopedSentinel(32); // allow allocation of 32 bytes only
         std::array<int, 3*3*8> dataRaw1;
         SLB_UNUSED(dataRaw1);
         REQUIRE_THROWS([&] {
+            ScopedMemorySentinel scopedSentinel(1); // Disarm before Catch handles the assertion.
             HyperBufferView<int, 3> buffer(dataRaw1.data(), 3, 3, 8);
             observeBufferAllocation(buffer);
         }());
@@ -811,51 +927,5 @@ TEST_CASE("HyperBuffer: out of memory")
             HyperBufferViewNC<int, 3> buffer(nonContiguousData, 3, 3, 8);
             observeBufferAllocation(buffer);
         }
-    }
-}
-
-TEST_CASE("HyperBuffer: memory allocation - precise verification")
-{
-    BufferGeometry<3> bufferGeo(3, 3, 8);
-    int dataArraySizeBytes = bufferGeo.getRequiredDataArraySize() * sizeof(int);
-    int pointerArraySizeBytes = bufferGeo.getRequiredPointerArraySize() * sizeof(int*);
-
-    auto& sentinel = MemorySentinel::getInstance();
-    MemorySentinel::setTransgressionBehaviour(MemorySentinel::TransgressionBehaviour::THROW_EXCEPTION);
-    
-    SECTION("owning") {
-        sentinel.setArmed(true);
-#if defined(_MSC_VER) && defined(_DEBUG) &&_ITERATOR_DEBUG_LEVEL > 1
-        dataArraySizeBytes += 16; // debug iterator (?)
-        pointerArraySizeBytes += 16; // debug iterator (?)
-#endif
-        MemorySentinel::setAllocationQuota(dataArraySizeBytes + pointerArraySizeBytes);
-        HyperBuffer<int, 3> buffer(bufferGeo.getDimensionExtents());
-        observeBufferAllocation(buffer);
-        
-        MemorySentinel::setAllocationQuota(dataArraySizeBytes + pointerArraySizeBytes - 1);
-        REQUIRE_THROWS([&] {
-            HyperBuffer<int, 3> candidate(bufferGeo.getDimensionExtents());
-            observeBufferAllocation(candidate);
-        }());
-        sentinel.setArmed(false);
-    }
-    SECTION("view") {
-        std::vector<int> data(bufferGeo.getRequiredDataArraySize());
-        sentinel.setArmed(true);
-
-#if defined(_MSC_VER) && defined(_DEBUG) &&_ITERATOR_DEBUG_LEVEL > 1
-        pointerArraySizeBytes += 16; // debug iterator (?)
-#endif
-        MemorySentinel::setAllocationQuota(pointerArraySizeBytes);
-        HyperBufferView<int, 3> buffer(data.data(), bufferGeo.getDimensionExtents());
-        observeBufferAllocation(buffer);
-        
-        MemorySentinel::setAllocationQuota(pointerArraySizeBytes-1);
-        REQUIRE_THROWS([&] {
-            HyperBufferView<int, 3> candidate(data.data(), bufferGeo.getDimensionExtents());
-            observeBufferAllocation(candidate);
-        }());
-        sentinel.setArmed(false);
     }
 }

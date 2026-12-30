@@ -4,6 +4,7 @@ on:
 jobs:
   check-single-include:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,7 +23,7 @@ jobs:
           CTEST_OUTPUT_ON_FAILURE: 1
         working-directory: deploy/build
         run: |
-          cmake --build . --parallel 2
+          cmake --build . --parallel 2 --target HyperBufferTest
           ctest -C Release -E Sentinel  
       - name: Check single_include header
         run: |
