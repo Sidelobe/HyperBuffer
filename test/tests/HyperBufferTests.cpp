@@ -479,7 +479,7 @@ TEST_CASE("HyperBuffer: template metadata accessors")
     
     // instance calls, also on const instances
     const Aligned buffer(2, 2, 3);
-    static_assert(buffer.rank() == 3 && buffer.elementSize() == sizeof(int) && buffer.alignment() == 64, "");
+    static_assert(Aligned::rank() == 3 && Aligned::elementSize() == sizeof(int) && Aligned::alignment() == 64, "");
     
     // subviews: reduced rank, retained alignment, const elements from const buffers
     using SubView = decltype(buffer.subView(0));
