@@ -29,7 +29,7 @@ fi
 
 if [ "$REPORT_TOOL" == "GCOVR" ]; then
   FILE=coverage-report/coverage.htm
-  gcovr -r ../.. -f ../../source --exclude-unreachable-branches --exclude-throw-branches --html-details -o $FILE coverage
+  gcovr -r ../.. -f ../../source --gcov-ignore-parse-errors=negative_hits.warn --exclude-unreachable-branches --exclude-throw-branches --merge-lines --html-details -o $FILE coverage
 fi
 
 if [ -f "$FILE" ]; then
