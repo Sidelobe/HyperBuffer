@@ -20,6 +20,8 @@
 
 namespace slb
 {
+namespace detail
+{
 
 template<typename T, std::size_t Alignment>
 class AlignedAllocator
@@ -116,4 +118,5 @@ public:
 };
 
 
+} // namespace detail
 } // namespace slb

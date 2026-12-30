@@ -41,10 +41,10 @@ class StoragePolicyOwning
                   (static_cast<std::size_t>(Alignment) % sizeof(T) == 0 || sizeof(T) % static_cast<std::size_t>(Alignment) == 0)),
                   "Alignment and element size must divide one another");
     using size_type                 = int;
-    using pointer_type              = typename add_pointers_to_type<T, N>::type;
-    using const_pointer_type        = typename add_const_pointers_to_type<T, N>::type;
+    using pointer_type              = typename detail::add_pointers_to_type<T, N>::type;
+    using const_pointer_type        = typename detail::add_const_pointers_to_type<T, N>::type;
     using data_storage_type         = std::conditional_t<Alignment <= 0, std::vector<T>,
-                                                                         std::vector<T, AlignedAllocator<T, Alignment>> >;
+                                                                         std::vector<T, detail::AlignedAllocator<T, Alignment>> >;
 
 public:
     static constexpr bool is_flat_storage = Alignment == 0;
@@ -127,7 +127,7 @@ private:
     friend class StoragePolicyView<T, N, Alignment>;
     
     /** Handles the geometry (organization) of the data memory, enabling multi-dimensional access to it */
-    BufferGeometry<N, static_cast<int>(sizeof(T)), Alignment> m_bufferGeometry;
+    detail::BufferGeometry<N, static_cast<int>(sizeof(T)), Alignment> m_bufferGeometry;
     
     /** All the data (innermost dimension) is stored in a 1D structure and access with offsets to simulate multi-dimensionality */
     data_storage_type m_data;
@@ -157,8 +157,8 @@ class StoragePolicyView
                   (static_cast<std::size_t>(Alignment) % sizeof(T) == 0 || sizeof(T) % static_cast<std::size_t>(Alignment) == 0)),
                   "Alignment and element size must divide one another");
     using size_type                 = int;
-    using pointer_type              = typename add_pointers_to_type<T, N>::type;
-    using const_pointer_type        = typename add_const_pointers_to_type<T, N>::type;
+    using pointer_type              = typename detail::add_pointers_to_type<T, N>::type;
+    using const_pointer_type        = typename detail::add_const_pointers_to_type<T, N>::type;
     
 public:
     static constexpr bool is_flat_storage = Alignment == 0;
@@ -237,7 +237,7 @@ public:
     
 private:
     /** Handles the geometry (organization) of the data memory, enabling multi-dimensional access to it */
-    BufferGeometry<N, static_cast<int>(sizeof(T)), Alignment> m_bufferGeometry;
+    detail::BufferGeometry<N, static_cast<int>(sizeof(T)), Alignment> m_bufferGeometry;
     
     /** Pointer to the externally-allocated data memory */
     T* m_externalData;
@@ -261,9 +261,9 @@ template<typename T, int N>
 class StoragePolicyViewNonContiguous
 {
     using size_type                 = int;
-    using pointer_type              = typename add_pointers_to_type<T, N>::type;
-    using const_pointer_type        = typename add_const_pointers_to_type<T, N>::type;
-    using subdim_pointer_type       = typename remove_pointers_from_type<pointer_type, 1>::type;
+    using pointer_type              = typename detail::add_pointers_to_type<T, N>::type;
+    using const_pointer_type        = typename detail::add_const_pointers_to_type<T, N>::type;
+    using subdim_pointer_type       = typename detail::remove_pointers_from_type<pointer_type, 1>::type;
     
 public:
     static constexpr bool is_flat_storage = false;
@@ -276,7 +276,7 @@ public:
         m_externalData(preAllocatedData)
     {
         static_assert(sizeof...(I) == N, "Incorrect number of dimension extents");
-        SLB_ASSERT(CompiletimeMath::areAllPositive(i...), "Invalid Dimension extents");
+        SLB_ASSERT(detail::CompiletimeMath::areAllPositive(i...), "Invalid Dimension extents");
     }
             
     /** Constructor that takes the extents of the dimensions as a std::array */
@@ -284,7 +284,7 @@ public:
         m_dimensionExtents(dimensionExtents),
         m_externalData(preAllocatedData)
     {
-        SLB_ASSERT(CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
+        SLB_ASSERT(detail::CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
     }
     
     /** Constructor that takes the extents of the dimensions as a std::vector */
@@ -293,7 +293,7 @@ public:
     {
         SLB_ASSERT(dimensionExtentsVector.size() == N, "Incorrect number of dimension extents");
         std::copy(dimensionExtentsVector.begin(), dimensionExtentsVector.end(), m_dimensionExtents.begin());
-        SLB_ASSERT(CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
+        SLB_ASSERT(detail::CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
     }
     
     /** @return a modifiable pointer to a subdimension of the data */

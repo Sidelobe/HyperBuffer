@@ -16,6 +16,8 @@
 
 namespace slb
 {
+namespace detail
+{
 
 // MARK: - Variadic arguments / parameter pack helpers -- [resolved at compile time!]
 namespace CompiletimeMath
@@ -164,4 +166,5 @@ constexpr T sumOfCumulativeProduct(Args... args) noexcept
 }
 
 } // namespace CompiletimeMath
+} // namespace detail
 } // namespace slb

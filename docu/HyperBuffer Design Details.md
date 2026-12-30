@@ -5,7 +5,7 @@
 
 ```
 
-### A C++14 container to manage N-dimensional data efficiently and safely.
+### A C++14 container to manage rectangular N-dimensional data efficiently and safely.
 
 ![](https://img.shields.io/github/license/Sidelobe/Hyperbuffer)
 ![](https://img.shields.io/badge/C++14-header--only-blue.svg?style=flat&logo=c%2B%2B)
@@ -49,7 +49,7 @@ For a `HyperBuffer<float, 3>(2, 4, 5)` this would mean:
 
 An aligned view borrows an already-aligned array with existing `T` objects for the padded layout.
 
-> **Portability note:** The custom allocator relies on the retroactive object-lifetime rules in [P0593R6](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2020/p0593r6.html) for the array used by vector. Strict pre-defect-report C++14 does not establish that array lifetime. Toolchain support for this design has not yet been verified.
+> **Portability note:** The custom allocator relies on the retroactive object-lifetime rules in [P0593R6](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2020/p0593r6.html) for the array used by vector. Strict pre-defect-report C++14 does not establish that array lifetime. Unofficial oolchain support for this design is extensively verified in CI for this project; please runs the tests with your toolchain in case it's not covered yet.
 
 # Memory Management Considerations for (Sub)Views
 While `HyperBufferViewNC` never allocates memory under any circumstances, you can see above that the `subView()` accessor allocates dynamic memory for the other variants. This is because a new N-1 `HyperBufferView` is constructed, which allocates memory for the pointers, even when the resulting view is one-dimensional.

@@ -19,7 +19,7 @@
     #include "BufferGeometry.hpp"
 #endif
 
-using namespace slb;
+using namespace slb::detail;
 
 TEST_CASE("BufferGeometry Tests", "[geometry]")
 {
