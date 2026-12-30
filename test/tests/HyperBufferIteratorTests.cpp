@@ -20,12 +20,12 @@
 
 using namespace slb;
 
-using FlatIteratorNC = HyperBufferViewNC<int, 3>;
-static_assert(std::is_same<decltype(*std::declval<FlatIteratorNC::iterator>()), int&>::value, "Mutable iterator reference");
-static_assert(std::is_same<decltype(*std::declval<FlatIteratorNC::const_iterator>()), const int&>::value, "Const iterator reference");
-static_assert(std::is_same<std::iterator_traits<FlatIteratorNC::iterator>::iterator_category, std::forward_iterator_tag>::value, "Forward iteration");
-static_assert(std::is_convertible<FlatIteratorNC::iterator, FlatIteratorNC::const_iterator>::value, "Iterator converts to const");
-static_assert(!std::is_convertible<FlatIteratorNC::const_iterator, FlatIteratorNC::iterator>::value, "Const iterator cannot become mutable");
+using FlatIteratorExtPointers = HyperBufferViewExtPointers<int, 3>;
+static_assert(std::is_same<decltype(*std::declval<FlatIteratorExtPointers::iterator>()), int&>::value, "Mutable iterator reference");
+static_assert(std::is_same<decltype(*std::declval<FlatIteratorExtPointers::const_iterator>()), const int&>::value, "Const iterator reference");
+static_assert(std::is_same<std::iterator_traits<FlatIteratorExtPointers::iterator>::iterator_category, std::forward_iterator_tag>::value, "Forward iteration");
+static_assert(std::is_convertible<FlatIteratorExtPointers::iterator, FlatIteratorExtPointers::const_iterator>::value, "Iterator converts to const");
+static_assert(!std::is_convertible<FlatIteratorExtPointers::const_iterator, FlatIteratorExtPointers::iterator>::value, "Const iterator cannot become mutable");
 
 template<typename Buffer>
 static void verifyIterator(Buffer& buffer)
@@ -81,7 +81,7 @@ TEST_CASE("HyperBufferIterator: flat iteration")
         HyperBufferView<int, 3> view(buffer);
         verifyIterator(view);
     }
-    SECTION("disjoint non-contiguous 3D rows")
+    SECTION("external pointers with disjoint 3D rows")
     {
         int a[3] = {};
         int b[3] = {};
@@ -90,7 +90,7 @@ TEST_CASE("HyperBufferIterator: flat iteration")
         int* plane0[] = {a, b};
         int* plane1[] = {c, d};
         int** planes[] = {plane0, plane1};
-        HyperBufferViewNC<int, 3> view(planes, 2, 2, 3);
+        HyperBufferViewExtPointers<int, 3> view(planes, 2, 2, 3);
         verifyIterator(view);
     }
     SECTION("1D variants")
@@ -98,10 +98,10 @@ TEST_CASE("HyperBufferIterator: flat iteration")
         HyperBuffer<int, 1> owner(12);
         int values[12] = {};
         HyperBufferView<int, 1> view(values, 12);
-        HyperBufferViewNC<int, 1> nc(values, 12);
+        HyperBufferViewExtPointers<int, 1> extPointers(values, 12);
         verifyIterator(owner);
         verifyIterator(view);
-        verifyIterator(nc);
+        verifyIterator(extPointers);
     }
 }
 

@@ -41,7 +41,7 @@ namespace slb
  *    StoragePolicy:
  *      -# 'Owning' (default): uses the native memory model and has full ownership of the multi-dimensional data
  *      -# 'View': same memory model as 'owning', but without ownership: uses an externally-allocated 1-D data block
- *      -# 'Non-Contiguous View': uses externally-allocated non-contiguously allocated data
+ *      -# 'External Pointers View': uses externally-allocated pointers and data
  *    Optional aligned owning and view aliases are available as HyperBufferAligned<T,N,Alignment> and
  *    HyperBufferViewAligned<T,N,Alignment>.
  *
@@ -192,7 +192,7 @@ template<typename T, int N>
 using HyperBufferView = HyperBuffer<T, N, StoragePolicyView <T, N>>;
 
 template<typename T, int N>
-using HyperBufferViewNC = HyperBuffer<T, N, StoragePolicyViewNonContiguous <T, N>>;
+using HyperBufferViewExtPointers = HyperBuffer<T, N, StoragePolicyViewExtPointers <T, N>>;
 
 namespace detail
 {

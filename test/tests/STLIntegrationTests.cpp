@@ -61,7 +61,7 @@ TEST_CASE("HyperBuffer STL integration")
         HyperBufferView<int, 3> view(buffer);
         verifySTLAlgorithms(view);
     }
-    SECTION("non-contiguous view with disjoint rows")
+    SECTION("external-pointers view with disjoint rows")
     {
         int a[3] = {};
         int b[3] = {};
@@ -70,7 +70,7 @@ TEST_CASE("HyperBuffer STL integration")
         int* plane0[] = {a, b};
         int* plane1[] = {c, d};
         int** planes[] = {plane0, plane1};
-        HyperBufferViewNC<int, 3> view(planes, 2, 2, 3);
+        HyperBufferViewExtPointers<int, 3> view(planes, 2, 2, 3);
         verifySTLAlgorithms(view);
     }
 }

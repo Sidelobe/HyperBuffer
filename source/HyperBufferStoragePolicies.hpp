@@ -252,13 +252,13 @@ private:
  *  of the dimensions have to be supplied during construction. Both pointer and data memory are stored externally
  *  (this class has no ownership).
  *
- *  The pre-allocated data is expected to be stored in individual, non-contiguous memory blocks. Only the lowest-orderd
+ *  The externally-provided pointers may refer to separate or contiguous data blocks.
  *
  *  - Template parameters: T=data type (e.g. float),  N=dimension (e.g. 3)
  *
  */
 template<typename T, int N>
-class StoragePolicyViewNonContiguous
+class StoragePolicyViewExtPointers
 {
     using size_type                 = int;
     using pointer_type              = typename detail::add_pointers_to_type<T, N>::type;
@@ -267,11 +267,11 @@ class StoragePolicyViewNonContiguous
     
 public:
     static constexpr bool is_flat_storage = false;
-    using SubBufferPolicy = StoragePolicyViewNonContiguous<T, N-1>;
+    using SubBufferPolicy = StoragePolicyViewExtPointers<T, N-1>;
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
-    explicit StoragePolicyViewNonContiguous(pointer_type preAllocatedData, I... i) :
+    explicit StoragePolicyViewExtPointers(pointer_type preAllocatedData, I... i) :
         m_dimensionExtents{static_cast<int>(i)...},
         m_externalData(preAllocatedData)
     {
@@ -280,7 +280,7 @@ public:
     }
             
     /** Constructor that takes the extents of the dimensions as a std::array */
-    StoragePolicyViewNonContiguous(pointer_type preAllocatedData, std::array<int, N> dimensionExtents) :
+    StoragePolicyViewExtPointers(pointer_type preAllocatedData, std::array<int, N> dimensionExtents) :
         m_dimensionExtents(dimensionExtents),
         m_externalData(preAllocatedData)
     {
@@ -288,7 +288,7 @@ public:
     }
     
     /** Constructor that takes the extents of the dimensions as a std::vector */
-    StoragePolicyViewNonContiguous(pointer_type preAllocatedData, std::vector<int> dimensionExtentsVector) :
+    StoragePolicyViewExtPointers(pointer_type preAllocatedData, std::vector<int> dimensionExtentsVector) :
         m_externalData(preAllocatedData)
     {
         SLB_ASSERT(dimensionExtentsVector.size() == N, "Incorrect number of dimension extents");
