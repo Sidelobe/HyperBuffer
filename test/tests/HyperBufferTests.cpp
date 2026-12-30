@@ -739,6 +739,14 @@ TEST_CASE("HyperBuffer: subView const correctness")
         static_assert(!std::is_assignable<decltype(constSub2D[0][0]), int>::value, "Cannot write to a const subview");
         static_assert(!std::is_assignable<int*&, decltype(constSub1D.data())>::value, "Cannot obtain mutable pointer");
         static_assert(std::is_assignable<decltype(sub1D[0]), int>::value, "Can write to a mutable subview");
+        static_assert(std::is_same<decltype(constSub2D.data()), const int* const*>::value, "Pointer table must retain const elements");
+        static_assert(std::is_same<decltype(constSub2D[0]), const int*>::value, "Pointer table must retain const elements");
+        static_assert(!std::is_assignable<decltype(constSub2D.data()[0]), const int*>::value, "Cannot reassign pointer table entries");
+        static_assert(!std::is_assignable<decltype(constSub2D.data()[0][0]), int>::value, "Cannot write to const elements");
+        static_assert(std::is_same<decltype(sub2D.data()), int**>::value, "Mutable subview keeps mutable pointers");
+        static_assert(std::is_same<decltype(constSub1DNested.data()), const int*>::value, "Nested subview must retain const elements");
+        REQUIRE(constSub2D.data()[1] == constSub2D[1]);
+        REQUIRE(constSub2D[1] == constSub1D.data());
 
         REQUIRE(constSub1D.at(2) == buffer.at(1, 1, 2));
         REQUIRE(constSub1DNested[2] == constSub1D[2]);

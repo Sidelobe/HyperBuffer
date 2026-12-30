@@ -29,6 +29,14 @@ static_assert(std::is_same<add_const_pointers_to_type<int,2>::type, int const* c
 static_assert(std::is_same<add_const_pointers_to_type<float,3>::type, float const* const* const*>{}, "");
 static_assert(std::is_same<add_const_pointers_to_type<float,0>::type, float>{}, "");
 
+static_assert(std::is_same<add_pointers_to_element_type<int,1>::type, int*>{}, "");
+static_assert(std::is_same<add_pointers_to_element_type<float,3>::type, float***>{}, "");
+static_assert(std::is_same<add_pointers_to_element_type<float,0>::type, float>{}, "");
+static_assert(std::is_same<add_pointers_to_element_type<const int,1>::type, int const*>{}, "");
+static_assert(std::is_same<add_pointers_to_element_type<const int,2>::type, int const* const*>{}, "");
+static_assert(std::is_same<add_pointers_to_element_type<const float,3>::type, float const* const* const*>{}, "");
+static_assert(std::is_same<add_pointers_to_element_type<const float,0>::type, const float>{}, "");
+
 static_assert(std::is_same<remove_pointers_from_type<int*,1>::type, int>{}, "");
 static_assert(std::is_same<remove_pointers_from_type<float***,2>::type, float*>{}, "");
 static_assert(std::is_same<remove_pointers_from_type<float**,2>::type, float>{}, "");

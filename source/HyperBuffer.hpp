@@ -50,7 +50,7 @@ namespace slb
 template<typename T, int N, class StoragePolicy = StoragePolicyOwning<T, N>>
 class HyperBuffer
 {
-    using multidim_pointer_type       = typename detail::add_pointers_to_type<T, N>::type;
+    using multidim_pointer_type       = typename detail::add_pointers_to_element_type<T, N>::type;
     using multidim_const_pointer_type = typename detail::add_const_pointers_to_type<T, N>::type;
     using subdim_pointer_type         = typename detail::remove_pointers_from_type<multidim_pointer_type, 1>::type;
     using subdim_const_pointer_type   = typename detail::remove_pointers_from_type<multidim_const_pointer_type, 1>::type;
@@ -151,10 +151,10 @@ public:
     }
     
     // MARK: subView(...) -- returns <T,N-1> instance
-    // A subview of a const buffer has const elements (HyperBuffer<const T, ...>); that constness survives copies and `auto`.
-    SLB_FOR_NX_V decltype(auto) subView(index_type dn, I... i) const { return createConstSubBuffer(dn).subView(i...); }
+    // A subview of a const buffer has const elements (HyperBuffer<const T, ...>)
+    SLB_FOR_NX_V decltype(auto) subView(index_type dn, I... i) const { return createConstSubBuffer(dn).subView(i...); } // recursive call
     SLB_FOR_NX   decltype(auto) subView(index_type dn)         const { return createConstSubBuffer(dn); }
-    SLB_FOR_NX_V decltype(auto) subView(index_type dn, I... i)       { return createSubBuffer(dn).subView(i...); }
+    SLB_FOR_NX_V decltype(auto) subView(index_type dn, I... i)       { return createSubBuffer(dn).subView(i...); } // recursive call
     SLB_FOR_NX   decltype(auto) subView(index_type dn)               { return createSubBuffer(dn); }
     
 private:

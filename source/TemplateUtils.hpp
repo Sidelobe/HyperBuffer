@@ -97,6 +97,17 @@ struct add_const_pointers_to_type<T, 0>
     using type = T;
 };
 
+// MARK: - Add pointers to element type
+// Adds N pointers to T. If T is const, every pointer level is const as well (deep const), so that neither the
+// elements nor the pointers can be modified through the resulting type.
+template<class T, int N>
+struct add_pointers_to_element_type
+{
+    using type = std::conditional_t<std::is_const<T>::value,
+                                    typename add_const_pointers_to_type<T, N>::type,
+                                    typename add_pointers_to_type<T, N>::type>;
+};
+
 // MARK: - Remove pointers from type
 // Recursive Template trick to remove an arbitrary number of pointers from a type
 
