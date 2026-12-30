@@ -114,11 +114,22 @@ The iterators are forward iterators, not random-access iterators; use `flatData(
 
 The aligned aliases retain the same API, except that `flatData()` is unavailable because the data may contain inter-row padding.
 
-Storage policies specify whether `flatData()` is available through their `is_flat_storage` property. A policy that sets it to `true` must provide const and non-const `getFlatData()` accessors.
-
 Further guarantees:
 
 * accessing data, iteration and `fill()` do not themselves allocate (element operations may allocate)
 * dynamic allocation-free move() semantics
 * optional compile-time alignment of the base data pointer and every innermost row
+
+### Extensibility: Custom storage policies
+
+You can supply your own storage policy as the third template parameter:
+
+```cpp
+// MyStoragePolicy is a user-defined policy for int, 2D
+slb::HyperBuffer<int, 2, MyStoragePolicy> buffer(3, 5);
+```
+
+The construction arguments are passed to the policy constructor. The policy manages the storage (owned or external) and supplies `size(i)`, `sizes()`, and const/non-const pointer access through `getDataPointer_N1()` or `getDataPointer_Nx()`, as appropriate for the dimension. It also defines `SubBufferPolicy` and `getSubDimData(i)` for `subView()`.
+
+The policy's `is_flat_storage` property determines whether `flatData()` is available. If it is `true`, the policy must provide const and non-const `getFlatData()` accessors.
 
