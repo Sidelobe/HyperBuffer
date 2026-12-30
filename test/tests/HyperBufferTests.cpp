@@ -516,6 +516,12 @@ TEST_CASE("HyperBuffer: dimension extents")
         REQUIRE_FALSE(owner.empty());
         REQUIRE_FALSE(view.empty());
         REQUIRE_FALSE(nc.empty());
+        VERIFY_NO_ALLOCATION_EQ(owner, false, empty());
+        VERIFY_NO_ALLOCATION_EQ(view, false, empty());
+        VERIFY_NO_ALLOCATION_EQ(nc, false, empty());
+        VERIFY_NO_ALLOCATION_EQ(owner, 12, elementCount());
+        VERIFY_NO_ALLOCATION_EQ(view, 12, elementCount());
+        VERIFY_NO_ALLOCATION_EQ(nc, 12, elementCount());
     }
     SECTION("maximum element count")
     {
