@@ -79,6 +79,7 @@ template<bool IsFlat>
 struct CustomPolicy {
     static constexpr bool is_flat_storage = IsFlat;
     using SubBufferPolicy = CustomPolicy;
+    using ConstSubBufferPolicy = CustomPolicy;
 };
 using CustomFlatPolicy = CustomPolicy<true>;
 using CustomNonFlatPolicy = CustomPolicy<false>;
@@ -461,6 +462,35 @@ TEST_CASE("HyperBuffer function-local trivial type (strict aliasing of pointer t
     REQUIRE(cube[1][1][3].i == 113);
 }
 
+TEST_CASE("HyperBuffer: template metadata accessors")
+{
+    using Unaligned = HyperBuffer<double, 3>;
+    using UnalignedView = HyperBufferView<double, 3>;
+    using ExtView = HyperBufferViewExtPointers<short, 2>;
+    using Aligned = HyperBufferAligned<int, 3, 64>;
+    using AlignedView = HyperBufferViewAligned<int, 3, 64>;
+    
+    static_assert(Unaligned::rank() == 3 && Unaligned::elementSize() == sizeof(double) && Unaligned::alignment() == 0, "");
+    static_assert(UnalignedView::rank() == 3 && UnalignedView::elementSize() == sizeof(double) && UnalignedView::alignment() == 0, "P");
+    static_assert(ExtView::rank() == 2 && ExtView::elementSize() == sizeof(short) && ExtView::alignment() == 0, "");
+    static_assert(Aligned::rank() == 3 && Aligned::elementSize() == sizeof(int) && Aligned::alignment() == 64, "");
+    static_assert(AlignedView::rank() == 3 && AlignedView::elementSize() == sizeof(int) && AlignedView::alignment() == 64, "");
+    static_assert(noexcept(Aligned::rank()) && noexcept(Aligned::elementSize()) && noexcept(Aligned::alignment()), "");
+    
+    // instance calls, also on const instances
+    const Aligned buffer(2, 2, 3);
+    static_assert(Aligned::rank() == 3 && Aligned::elementSize() == sizeof(int) && Aligned::alignment() == 64, "");
+    
+    // subviews: reduced rank, retained alignment, const elements from const buffers
+    using SubView = decltype(buffer.subView(0));
+    using NonConstSubView = decltype(std::declval<Aligned&>().subView(0));
+    static_assert(SubView::rank() == 2 && SubView::alignment() == 64 && SubView::elementSize() == sizeof(int), "");
+    static_assert(NonConstSubView::rank() == 2 && NonConstSubView::alignment() == 64, "");
+    static_assert(decltype(std::declval<Unaligned&>().subView(0))::rank() == 2 &&
+                  decltype(std::declval<Unaligned&>().subView(0))::alignment() == 0, "");
+    static_assert(decltype(std::declval<ExtView&>().subView(0))::rank() == 1, "");
+}
+
 TEST_CASE("HyperBuffer: dimension extents")
 {
     auto verify = [](const auto& buffer)
@@ -711,6 +741,84 @@ TEST_CASE("HyperBuffer: flatData()")
         VERIFY_NO_ALLOCATION_EQ(constBuffer, data, flatData());
         VERIFY_NO_ALLOCATION_EQ(view, dataV, flatData());
         VERIFY_NO_ALLOCATION_EQ(constView, dataV, flatData());
+    }
+}
+
+TEST_CASE("HyperBuffer: subView const correctness")
+{
+    // const buffers yield subviews with const elements (also after copying to `auto`), mutable buffers yield mutable ones
+    auto verify = [](auto& buffer)
+    {
+        const auto& constBuffer = buffer;
+        auto constSub2D = constBuffer.subView(1);
+        auto constSub1D = constBuffer.subView(1, 1);
+        auto constSub1DNested = constSub2D.subView(1);
+        auto sub2D = buffer.subView(1);
+        auto sub1D = buffer.subView(1, 1);
+        auto sub1DNested = sub2D.subView(1);
+
+        static_assert(std::is_same<typename decltype(constSub2D)::value_type, const int>::value, "Elements must be const");
+        static_assert(std::is_same<typename decltype(constSub1D)::value_type, const int>::value, "Elements must be const");
+        static_assert(std::is_same<typename decltype(constSub1DNested)::value_type, const int>::value, "Elements must be const");
+        static_assert(std::is_same<typename decltype(sub2D)::value_type, int>::value, "Elements must be mutable");
+        static_assert(std::is_same<typename decltype(sub1D)::value_type, int>::value, "Elements must be mutable");
+        static_assert(std::is_same<typename decltype(sub1DNested)::value_type, int>::value, "Elements must be mutable");
+        static_assert(!std::is_assignable<decltype(constSub1D[0]), int>::value, "Cannot write to a const subview");
+        static_assert(!std::is_assignable<decltype(constSub1D.at(0)), int>::value, "Cannot write to a const subview");
+        static_assert(!std::is_assignable<decltype(constSub2D[0][0]), int>::value, "Cannot write to a const subview");
+        static_assert(!std::is_assignable<int*&, decltype(constSub1D.data())>::value, "Cannot obtain mutable pointer");
+        static_assert(std::is_assignable<decltype(sub1D[0]), int>::value, "Can write to a mutable subview");
+        static_assert(std::is_same<decltype(constSub2D.data()), const int* const*>::value, "Pointer table must retain const elements");
+        static_assert(std::is_same<decltype(constSub2D[0]), const int*>::value, "Pointer table must retain const elements");
+        static_assert(!std::is_assignable<decltype(constSub2D.data()[0]), const int*>::value, "Cannot reassign pointer table entries");
+        static_assert(!std::is_assignable<decltype(constSub2D.data()[0][0]), int>::value, "Cannot write to const elements");
+        static_assert(std::is_same<decltype(sub2D.data()), int**>::value, "Mutable subview keeps mutable pointers");
+        static_assert(std::is_same<decltype(constSub1DNested.data()), const int*>::value, "Nested subview must retain const elements");
+        REQUIRE(constSub2D.data()[1] == constSub2D[1]);
+        REQUIRE(constSub2D[1] == constSub1D.data());
+
+        REQUIRE(constSub1D.at(2) == buffer.at(1, 1, 2));
+        REQUIRE(constSub1DNested[2] == constSub1D[2]);
+        REQUIRE(constSub1D.data() == &buffer.at(1, 1, 0));
+        REQUIRE(sub1DNested.data() == sub1D.data());
+
+        const int original = buffer.at(1, 1, 2);
+        sub1D[2] = original + 100;
+        REQUIRE(buffer.at(1, 1, 2) == original + 100); // views refer to the original data
+        REQUIRE(constSub1D.at(2) == original + 100);
+        sub1D[2] = original;
+    };
+
+    SECTION("owning") {
+        HyperBuffer<int, 3> buffer(2, 2, 3);
+        fillWith3DSequence(buffer);
+        verify(buffer);
+    }
+    SECTION("owning - aligned") {
+        HyperBufferAligned<int, 3, 64> buffer(2, 2, 3);
+        fillWith3DSequence(buffer);
+        verify(buffer);
+    }
+    SECTION("view") {
+        HyperBuffer<int, 3> owner(2, 2, 3);
+        fillWith3DSequence(owner);
+        HyperBufferView<int, 3> view(owner);
+        verify(view);
+    }
+    SECTION("view - aligned") {
+        HyperBufferAligned<int, 3, 64> owner(2, 2, 3);
+        fillWith3DSequence(owner);
+        HyperBufferViewAligned<int, 3, 64> view(owner);
+        verify(view);
+    }
+    SECTION("external-pointers view") {
+        int a[3] = {0, 1, 2};
+        int b[3] = {3, 4, 5};
+        int* plane0[] = {a, b};
+        int* plane1[] = {a, b};
+        int** planes[] = {plane0, plane1};
+        HyperBufferViewExtPointers<int, 3> view(planes, 2, 2, 3);
+        verify(view);
     }
 }
 

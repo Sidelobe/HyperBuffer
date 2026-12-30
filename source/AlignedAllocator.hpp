@@ -80,7 +80,7 @@ public:
         unsigned char* oneSlotBeforeAlignedMem = static_cast<unsigned char*>(alignedMem) - sizeof(void*);
         std::memcpy(oneSlotBeforeAlignedMem, &rawMem, sizeof(void*)); // store original pointer
         
-        return reinterpret_cast<T*>(alignedMem);
+        return static_cast<T*>(alignedMem);
     }
 
     void deallocate(T* alignedMem, std::size_t) noexcept

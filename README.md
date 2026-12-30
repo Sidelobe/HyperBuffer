@@ -103,7 +103,7 @@ In addition to information about the geometry (dimensions and extent thereof), t
 | `.flatData()` | access the first data element in contiguous storage (if available) | pointer to 1D data | non-allocating | non-allocating | unavailable |
 | `operator[.]` | access the N-1 sub-dimension at the given index; can be chained: `h[3][0][6]` | raw pointer  (e.g. `float**`); data value reference if `N==1` | non-allocating | non-allocating  | non-allocating |
 | `at(...)` | bounds-checked scalar access (N arguments). _Allocation can happen on out-of-bounds_ | data value reference (e.g. `float&`) | non-allocating | non-allocating  | non-allocating |
-| `subView(...)` | access data in any dimension (variable-length argument) | N-x view to the data | **allocating** | **allocating**  | non-allocating |
+| `subView(...)` | access data in any dimension (variable-length argument) | N-x view to the data; elements are `const` if called on a `const` buffer | **allocating** | **allocating**  | non-allocating |
 | `begin()`, `end()`, `cbegin()`, `cend()` | forward iteration over scalars in row-major order | iterator | non-allocating | non-allocating | non-allocating |
 | `elementCount()`, `empty()` | scalar count and whether any extent is zero | count / bool | non-allocating | non-allocating | non-allocating |
 | `front()`, `back()`, `fill(value)` | access endpoints or fill all scalars | reference / void | non-allocating | non-allocating | non-allocating |
@@ -133,3 +133,4 @@ The construction arguments are passed to the policy constructor. The policy mana
 
 The policy's `is_flat_storage` property determines whether `flatData()` is available. If it is `true`, the policy must provide const and non-const `getFlatData()` accessors.
 
+The policy must also define `static constexpr int alignment`, the configured storage alignment in bytes (`0` meaning no configured alignment). `HyperBuffer::alignment()` returns it; policies lacking this member no longer compile when `alignment()` is used.

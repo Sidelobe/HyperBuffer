@@ -50,7 +50,7 @@ namespace slb
 template<typename T, int N, class StoragePolicy = StoragePolicyOwning<T, N>>
 class HyperBuffer
 {
-    using multidim_pointer_type       = typename detail::add_pointers_to_type<T, N>::type;
+    using multidim_pointer_type       = typename detail::add_pointers_to_element_type<T, N>::type;
     using multidim_const_pointer_type = typename detail::add_const_pointers_to_type<T, N>::type;
     using subdim_pointer_type         = typename detail::remove_pointers_from_type<multidim_pointer_type, 1>::type;
     using subdim_const_pointer_type   = typename detail::remove_pointers_from_type<multidim_const_pointer_type, 1>::type;
@@ -59,11 +59,16 @@ public:
     using value_type = T;
     using size_type = std::size_t;
     using index_type = int;
-
-    template<bool IsConst>
-    using flat_iterator = detail::FlatIterator<T, N, StoragePolicy, IsConst>;
+    template<bool IsConst> using flat_iterator = detail::FlatIterator<T, N, StoragePolicy, IsConst>;
     using iterator = flat_iterator<false>;
     using const_iterator = flat_iterator<true>;
+    
+    /** Number of dimensions */
+    static constexpr int rank() noexcept { return N; }
+    /** Size of one element in bytes */
+    static constexpr std::size_t elementSize() noexcept { return sizeof(T); }
+    /** Configured data storage alignment in bytes (0 if not speciified) */
+    static constexpr int alignment() noexcept { return StoragePolicy::alignment; }
 
     /** Generic Constructor that forwards all arguments to the storage policy constructor */
     template<typename... I>
@@ -151,8 +156,11 @@ public:
     }
     
     // MARK: subView(...) -- returns <T,N-1> instance
-    SLB_FOR_NX_V decltype(auto) subView(index_type dn, I... i) const { return createSubBuffer(dn).subView(i...); }
-    SLB_FOR_NX   decltype(auto) subView(index_type dn)         const { return createSubBuffer(dn); }
+    // A subview of a const buffer has const elements (HyperBuffer<const T, ...>)
+    SLB_FOR_NX_V decltype(auto) subView(index_type dn, I... i) const { return createConstSubBuffer(dn).subView(i...); } // recursive call
+    SLB_FOR_NX   decltype(auto) subView(index_type dn)         const { return createConstSubBuffer(dn); }
+    SLB_FOR_NX_V decltype(auto) subView(index_type dn, I... i)       { return createSubBuffer(dn).subView(i...); } // recursive call
+    SLB_FOR_NX   decltype(auto) subView(index_type dn)               { return createSubBuffer(dn); }
     
 private:
     std::array<index_type, N> lastIndices() const noexcept
@@ -162,11 +170,7 @@ private:
         return indices;
     }
 
-    /**
-     * @note The return object is explicitly constant qualified. The view carries no "const T" in its type,
-     * so the const-qualified temporary is the only thing preventing writes
-     */
-    const HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy> createSubBuffer(index_type index) const
+    HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy> createSubBuffer(index_type index)
     {
         SLB_ASSERT(index >= 0 && index < this->size(0), "Index out of range");
         auto subViewData = m_storage.getSubDimData(index);
@@ -174,9 +178,12 @@ private:
         return HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy>(subViewData, subViewDims);
     }
     
-    HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy> createSubBuffer(index_type index)
+    HyperBuffer<const T, N-1, typename StoragePolicy::ConstSubBufferPolicy> createConstSubBuffer(index_type index) const
     {
-        return std::as_const(*this).createSubBuffer(index);
+        SLB_ASSERT(index >= 0 && index < this->size(0), "Index out of range");
+        auto subViewData = m_storage.getConstSubDimData(index);
+        std::array<int, N-1> subViewDims = detail::StdArrayOperations::shaveOffFirstElement(sizes());
+        return HyperBuffer<const T, N-1, typename StoragePolicy::ConstSubBufferPolicy>(subViewData, subViewDims);
     }
     
 private:

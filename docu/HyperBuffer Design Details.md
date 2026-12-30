@@ -57,6 +57,7 @@ While `HyperBufferViewExtPointers` never allocates memory under any circumstance
 * Views do not own their scalar data, and external-pointers views also borrow the external pointer hierarchy. That storage must remain valid while the view is used. 
 * Iterators reference their buffer or view object and do not extend its lifetime. Destruction, move, or assignment of that object invalidates its iterators; changes to or destruction of backing data or the external pointer hierarchy can also invalidate them. 
 * Subviews borrow their backing storage and must not outlive it.
+* Const-correctness: `subView()` on a `const` buffer returns a view with `const` elements (e.g. `HyperBufferView<const int, 2>`), so the constness is retained when the result is copied or stored in an `auto` variable. On a mutable buffer, it returns a mutable view. Nested and multi-index subviews follow the same rule.
 
 
 
