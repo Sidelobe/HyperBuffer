@@ -5,7 +5,7 @@
 
 ```
 
-### A C++14 container to manage N-dimensional data efficiently and safely.
+### A C++14 container to manage rectangular N-dimensional data efficiently and safely.
 
 ![](https://img.shields.io/github/license/Sidelobe/Hyperbuffer)
 ![](https://img.shields.io/badge/C++14-header--only-blue.svg?style=flat&logo=c%2B%2B)
