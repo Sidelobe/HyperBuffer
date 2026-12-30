@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -120,6 +121,17 @@ template<class T>
 struct add_const_pointers_to_type<T, 0>
 {
     using type = T;
+};
+
+// MARK: - Add pointers to element type
+// Adds N pointers to T. If T is const, every pointer level is const as well (deep const), so that neither the
+// elements nor the pointers can be modified through the resulting type.
+template<class T, int N>
+struct add_pointers_to_element_type
+{
+    using type = std::conditional_t<std::is_const<T>::value,
+                                    typename add_const_pointers_to_type<T, N>::type,
+                                    typename add_pointers_to_type<T, N>::type>;
 };
 
 // MARK: - Remove pointers from type
@@ -765,7 +777,7 @@ public:
         unsigned char* oneSlotBeforeAlignedMem = static_cast<unsigned char*>(alignedMem) - sizeof(void*);
         std::memcpy(oneSlotBeforeAlignedMem, &rawMem, sizeof(void*)); // store original pointer
         
-        return reinterpret_cast<T*>(alignedMem);
+        return static_cast<T*>(alignedMem);
     }
 
     void deallocate(T* alignedMem, std::size_t) noexcept
@@ -849,7 +861,9 @@ class StoragePolicyOwning
 
 public:
     static constexpr bool is_flat_storage = Alignment == 0;
-    using SubBufferPolicy = StoragePolicyView<T, N-1, Alignment>; // SubBuffers of an 'owning' are always a 'view' !
+    static constexpr int alignment = Alignment;
+    using SubBufferPolicy      = StoragePolicyView<T, N-1, Alignment>; // SubBuffers of an 'owning' are always a 'view' !
+    using ConstSubBufferPolicy = StoragePolicyView<const T, N-1, Alignment>; // ... with const elements, if obtained from a const buffer
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
@@ -896,11 +910,18 @@ public:
     StoragePolicyOwning& operator=(StoragePolicyOwning&&) noexcept = default;
     ~StoragePolicyOwning() = default;
     
-    /** @return a modifiable pointer to a subdimension of the data */
-    T* getSubDimData(size_type index) const
+    /** @return a modifiable pointer to a subdimension of the data. Since storage is flat, this is just at an offset.  */
+    T* getSubDimData(size_type index)
     {
         const int offset = m_bufferGeometry.getDataArrayOffsetForHighestOrderSubDim(index);
         return getRawData(offset);
+    }
+    
+    /** @return a read-only pointer to a subdimension of the data. Since storage is flat, this is just at an offset. */
+    const T* getConstSubDimData(size_type index) const
+    {
+        const int offset = m_bufferGeometry.getDataArrayOffsetForHighestOrderSubDim(index);
+        return &m_data[offset];
     }
 
     int size(int i) const { SLB_ASSERT(i >= 0 && i < N, "Dimension index out of range"); return m_bufferGeometry.getDimensionExtents()[i]; }
@@ -914,14 +935,10 @@ public:
                     T* getDataPointer_N1()       noexcept { return static_cast<T*>(*m_pointers.data()); }
 
 private:
-    /**
-     * @returns a pointer to the raw data at a given offset.
-     * @note The const_cast is unfortunately necessary to resolve an ambiguity in the scenario of creating a subBuffer
-     * view from an owning buffer (this rabbithole is deep...)
-     */
-    T* getRawData(int offset = 0) const
+    /** @returns a pointer to the raw data at a given offset. */
+    T* getRawData(int offset = 0)
     {
-        return const_cast<T*>(&m_data[offset]);
+        return &m_data[offset];
     }
 
 private:
@@ -958,12 +975,14 @@ class StoragePolicyView
                   (static_cast<std::size_t>(Alignment) % sizeof(T) == 0 || sizeof(T) % static_cast<std::size_t>(Alignment) == 0)),
                   "Alignment and element size must divide one another");
     using size_type                 = int;
-    using pointer_type              = typename detail::add_pointers_to_type<T, N>::type;
+    using pointer_type              = typename detail::add_pointers_to_element_type<T, N>::type;
     using const_pointer_type        = typename detail::add_const_pointers_to_type<T, N>::type;
     
 public:
     static constexpr bool is_flat_storage = Alignment == 0;
-    using SubBufferPolicy = StoragePolicyView<T, N-1, Alignment>;
+    static constexpr int alignment = Alignment;
+    using SubBufferPolicy      = StoragePolicyView<T, N-1, Alignment>;
+    using ConstSubBufferPolicy = StoragePolicyView<const T, N-1, Alignment>;
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
@@ -973,15 +992,11 @@ public:
         m_pointers(m_bufferGeometry.getRequiredPointerArraySize())
     {
         SLB_ASSERT(m_externalData != nullptr);
-        if (Alignment != 0) {
-            void* aligned = m_externalData;
-            std::size_t space = 1;
-            SLB_ASSERT(std::align(static_cast<std::size_t>(Alignment), 1, aligned, space) != nullptr && aligned == m_externalData,
-                       "External data pointer does not satisfy requested alignment");
-        }
+        SLB_ASSERT(Alignment == 0 || reinterpret_cast<std::uintptr_t>(m_externalData) % static_cast<std::uintptr_t>(Alignment) == 0,
+                   "External data pointer does not satisfy requested alignment");
         m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
     }
-
+    
     /** Constructor that takes an existing (owning) Buffer and creates a (non-owning) View from it */
     explicit StoragePolicyView(StoragePolicyOwning<T, N, Alignment>& owningBufferPolicy) :
         m_bufferGeometry(owningBufferPolicy.sizes()),
@@ -1019,20 +1034,25 @@ public:
     ~StoragePolicyView() = default;
     
     
-    /** @return a modifiable pointer to a subdimension of the data */
+    /** @return a modifiable pointer to a subdimension of the data. Since storage is flat, this is just at an offset. */
     T* getSubDimData(size_type index) const
     {
         const int offset = m_bufferGeometry.getDataArrayOffsetForHighestOrderSubDim(index);
         return &m_externalData[offset];
     }
     
+    /** @return a read-only pointer to a subdimension of the data. Since storage is flat, this is just at an offset. */
+    const T* getConstSubDimData(size_type index) const { return getSubDimData(index); }
+    
     int size(int i) const { SLB_ASSERT(i >= 0 && i < N, "Dimension index out of range"); return m_bufferGeometry.getDimensionExtents()[i]; }
     const std::array<int, N>& sizes() const noexcept { return m_bufferGeometry.getDimensionExtents(); }
     const T* getFlatData() const noexcept { return m_externalData; }
           T* getFlatData()       noexcept { return m_externalData; }
 
-    const_pointer_type getDataPointer_Nx() const noexcept { return reinterpret_cast<const_pointer_type>(m_pointers.data()); }
-          pointer_type getDataPointer_Nx()       noexcept { return reinterpret_cast<pointer_type>(m_pointers.data()); }
+    // NOTE: The pointer table has untyped (void*) storage. We're allowing access to those elements as `int*` and `const int*`
+    //       which is strictly-speaking undefined behavior, but it is a practical solution that is tested extensively in CI.
+    const_pointer_type getDataPointer_Nx() const noexcept { return static_cast<const_pointer_type>(static_cast<const void*>(m_pointers.data())); }
+          pointer_type getDataPointer_Nx()       noexcept { return static_cast<pointer_type>(static_cast<void*>(m_pointers.data())); }
               const T* getDataPointer_N1() const noexcept { return static_cast<T*>(*m_pointers.data()); }
                     T* getDataPointer_N1()       noexcept { return static_cast<T*>(*m_pointers.data()); }
     
@@ -1049,7 +1069,7 @@ private:
 
 // ====================================================================================================================
 /**
- *  A wrapper for existing multi-dimensional data (e.g. float**), giving it the same API as HyperBuffer. The extents
+ *  A wrapper for existing multi-dimensional data (e.g. `float**`), giving it the same API as HyperBuffer. The extents
  *  of the dimensions have to be supplied during construction. Both pointer and data memory are stored externally
  *  (this class has no ownership).
  *
@@ -1062,13 +1082,16 @@ template<typename T, int N>
 class StoragePolicyViewExtPointers
 {
     using size_type                 = int;
-    using pointer_type              = typename detail::add_pointers_to_type<T, N>::type;
+    using pointer_type              = typename detail::add_pointers_to_element_type<T, N>::type;
     using const_pointer_type        = typename detail::add_const_pointers_to_type<T, N>::type;
     using subdim_pointer_type       = typename detail::remove_pointers_from_type<pointer_type, 1>::type;
+    using const_subdim_pointer_type = typename detail::add_const_pointers_to_type<const T, N-1>::type;
     
 public:
     static constexpr bool is_flat_storage = false;
-    using SubBufferPolicy = StoragePolicyViewExtPointers<T, N-1>;
+    static constexpr int alignment = 0;
+    using SubBufferPolicy      = StoragePolicyViewExtPointers<T, N-1>;
+    using ConstSubBufferPolicy = StoragePolicyViewExtPointers<const T, N-1>;
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
@@ -1099,6 +1122,12 @@ public:
     
     /** @return a modifiable pointer to a subdimension of the data */
     subdim_pointer_type getSubDimData(size_type index) const
+    {
+        return m_externalData[index];
+    }
+    
+    /** @return a pointer to a subdimension of the data, with const-qualified elements and pointer levels */
+    const_subdim_pointer_type getConstSubDimData(size_type index) const
     {
         return m_externalData[index];
     }
@@ -1309,7 +1338,7 @@ namespace slb
 template<typename T, int N, class StoragePolicy = StoragePolicyOwning<T, N>>
 class HyperBuffer
 {
-    using multidim_pointer_type       = typename detail::add_pointers_to_type<T, N>::type;
+    using multidim_pointer_type       = typename detail::add_pointers_to_element_type<T, N>::type;
     using multidim_const_pointer_type = typename detail::add_const_pointers_to_type<T, N>::type;
     using subdim_pointer_type         = typename detail::remove_pointers_from_type<multidim_pointer_type, 1>::type;
     using subdim_const_pointer_type   = typename detail::remove_pointers_from_type<multidim_const_pointer_type, 1>::type;
@@ -1318,11 +1347,16 @@ public:
     using value_type = T;
     using size_type = std::size_t;
     using index_type = int;
-
-    template<bool IsConst>
-    using flat_iterator = detail::FlatIterator<T, N, StoragePolicy, IsConst>;
+    template<bool IsConst> using flat_iterator = detail::FlatIterator<T, N, StoragePolicy, IsConst>;
     using iterator = flat_iterator<false>;
     using const_iterator = flat_iterator<true>;
+    
+    /** Number of dimensions */
+    static constexpr int rank() noexcept { return N; }
+    /** Size of one element in bytes */
+    static constexpr std::size_t elementSize() noexcept { return sizeof(T); }
+    /** Configured data storage alignment in bytes (0 if not speciified) */
+    static constexpr int alignment() noexcept { return StoragePolicy::alignment; }
 
     /** Generic Constructor that forwards all arguments to the storage policy constructor */
     template<typename... I>
@@ -1410,8 +1444,11 @@ public:
     }
     
     // MARK: subView(...) -- returns <T,N-1> instance
-    SLB_FOR_NX_V decltype(auto) subView(index_type dn, I... i) const { return createSubBuffer(dn).subView(i...); }
-    SLB_FOR_NX   decltype(auto) subView(index_type dn)         const { return createSubBuffer(dn); }
+    // A subview of a const buffer has const elements (HyperBuffer<const T, ...>)
+    SLB_FOR_NX_V decltype(auto) subView(index_type dn, I... i) const { return createConstSubBuffer(dn).subView(i...); } // recursive call
+    SLB_FOR_NX   decltype(auto) subView(index_type dn)         const { return createConstSubBuffer(dn); }
+    SLB_FOR_NX_V decltype(auto) subView(index_type dn, I... i)       { return createSubBuffer(dn).subView(i...); } // recursive call
+    SLB_FOR_NX   decltype(auto) subView(index_type dn)               { return createSubBuffer(dn); }
     
 private:
     std::array<index_type, N> lastIndices() const noexcept
@@ -1421,11 +1458,7 @@ private:
         return indices;
     }
 
-    /**
-     * @note The return object is explicitly constant qualified. The view carries no "const T" in its type,
-     * so the const-qualified temporary is the only thing preventing writes
-     */
-    const HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy> createSubBuffer(index_type index) const
+    HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy> createSubBuffer(index_type index)
     {
         SLB_ASSERT(index >= 0 && index < this->size(0), "Index out of range");
         auto subViewData = m_storage.getSubDimData(index);
@@ -1433,9 +1466,12 @@ private:
         return HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy>(subViewData, subViewDims);
     }
     
-    HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy> createSubBuffer(index_type index)
+    HyperBuffer<const T, N-1, typename StoragePolicy::ConstSubBufferPolicy> createConstSubBuffer(index_type index) const
     {
-        return std::as_const(*this).createSubBuffer(index);
+        SLB_ASSERT(index >= 0 && index < this->size(0), "Index out of range");
+        auto subViewData = m_storage.getConstSubDimData(index);
+        std::array<int, N-1> subViewDims = detail::StdArrayOperations::shaveOffFirstElement(sizes());
+        return HyperBuffer<const T, N-1, typename StoragePolicy::ConstSubBufferPolicy>(subViewData, subViewDims);
     }
     
 private:
