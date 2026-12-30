@@ -462,6 +462,35 @@ TEST_CASE("HyperBuffer function-local trivial type (strict aliasing of pointer t
     REQUIRE(cube[1][1][3].i == 113);
 }
 
+TEST_CASE("HyperBuffer: template metadata accessors")
+{
+    using Unaligned = HyperBuffer<double, 3>;
+    using UnalignedView = HyperBufferView<double, 3>;
+    using ExtView = HyperBufferViewExtPointers<short, 2>;
+    using Aligned = HyperBufferAligned<int, 3, 64>;
+    using AlignedView = HyperBufferViewAligned<int, 3, 64>;
+    
+    static_assert(Unaligned::rank() == 3 && Unaligned::elementSize() == sizeof(double) && Unaligned::alignment() == 0, "");
+    static_assert(UnalignedView::rank() == 3 && UnalignedView::elementSize() == sizeof(double) && UnalignedView::alignment() == 0, "P");
+    static_assert(ExtView::rank() == 2 && ExtView::elementSize() == sizeof(short) && ExtView::alignment() == 0, "");
+    static_assert(Aligned::rank() == 3 && Aligned::elementSize() == sizeof(int) && Aligned::alignment() == 64, "");
+    static_assert(AlignedView::rank() == 3 && AlignedView::elementSize() == sizeof(int) && AlignedView::alignment() == 64, "");
+    static_assert(noexcept(Aligned::rank()) && noexcept(Aligned::elementSize()) && noexcept(Aligned::alignment()), "");
+    
+    // instance calls, also on const instances
+    const Aligned buffer(2, 2, 3);
+    static_assert(buffer.rank() == 3 && buffer.elementSize() == sizeof(int) && buffer.alignment() == 64, "");
+    
+    // subviews: reduced rank, retained alignment, const elements from const buffers
+    using SubView = decltype(buffer.subView(0));
+    using NonConstSubView = decltype(std::declval<Aligned&>().subView(0));
+    static_assert(SubView::rank() == 2 && SubView::alignment() == 64 && SubView::elementSize() == sizeof(int), "");
+    static_assert(NonConstSubView::rank() == 2 && NonConstSubView::alignment() == 64, "");
+    static_assert(decltype(std::declval<Unaligned&>().subView(0))::rank() == 2 &&
+                  decltype(std::declval<Unaligned&>().subView(0))::alignment() == 0, "");
+    static_assert(decltype(std::declval<ExtView&>().subView(0))::rank() == 1, "");
+}
+
 TEST_CASE("HyperBuffer: dimension extents")
 {
     auto verify = [](const auto& buffer)

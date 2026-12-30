@@ -59,11 +59,16 @@ public:
     using value_type = T;
     using size_type = std::size_t;
     using index_type = int;
-
-    template<bool IsConst>
-    using flat_iterator = detail::FlatIterator<T, N, StoragePolicy, IsConst>;
+    template<bool IsConst> using flat_iterator = detail::FlatIterator<T, N, StoragePolicy, IsConst>;
     using iterator = flat_iterator<false>;
     using const_iterator = flat_iterator<true>;
+    
+    /** Number of dimensions */
+    static constexpr int rank() noexcept { return N; }
+    /** Size of one element in bytes */
+    static constexpr std::size_t elementSize() noexcept { return sizeof(T); }
+    /** Configured data storage alignment in bytes (0 if not speciified) */
+    static constexpr int alignment() noexcept { return StoragePolicy::alignment; }
 
     /** Generic Constructor that forwards all arguments to the storage policy constructor */
     template<typename... I>

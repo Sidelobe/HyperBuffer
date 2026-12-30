@@ -49,6 +49,7 @@ class StoragePolicyOwning
 
 public:
     static constexpr bool is_flat_storage = Alignment == 0;
+    static constexpr int alignment = Alignment;
     using SubBufferPolicy      = StoragePolicyView<T, N-1, Alignment>; // SubBuffers of an 'owning' are always a 'view' !
     using ConstSubBufferPolicy = StoragePolicyView<const T, N-1, Alignment>; // ... with const elements, if obtained from a const buffer
     
@@ -167,6 +168,7 @@ class StoragePolicyView
     
 public:
     static constexpr bool is_flat_storage = Alignment == 0;
+    static constexpr int alignment = Alignment;
     using SubBufferPolicy      = StoragePolicyView<T, N-1, Alignment>;
     using ConstSubBufferPolicy = StoragePolicyView<const T, N-1, Alignment>;
     
@@ -275,6 +277,7 @@ class StoragePolicyViewExtPointers
     
 public:
     static constexpr bool is_flat_storage = false;
+    static constexpr int alignment = 0;
     using SubBufferPolicy      = StoragePolicyViewExtPointers<T, N-1>;
     using ConstSubBufferPolicy = StoragePolicyViewExtPointers<const T, N-1>;
     

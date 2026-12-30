@@ -133,3 +133,4 @@ The construction arguments are passed to the policy constructor. The policy mana
 
 The policy's `is_flat_storage` property determines whether `flatData()` is available. If it is `true`, the policy must provide const and non-const `getFlatData()` accessors.
 
+The policy must also define `static constexpr int alignment`, the configured storage alignment in bytes (`0` meaning no configured alignment). `HyperBuffer::alignment()` returns it; policies lacking this member no longer compile when `alignment()` is used.
