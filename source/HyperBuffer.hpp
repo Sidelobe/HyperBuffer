@@ -128,7 +128,7 @@ public:
     SLB_FOR_N1                  const T& operator[] (index_type i) const { return m_storage.getDataPointer_N1()[i]; }
     SLB_FOR_N1                        T& operator[] (index_type i)       { return m_storage.getDataPointer_N1()[i]; }
 
-    // MARK: at(...) -- Exists only for call with N parameters, returns data. Bounds-checked and allocation-free.
+    // MARK: at(...) -- Exists only for call with N parameters, returns data. Bounds-checked; allocation-free on success.
     SLB_FOR_NX_N const T& at(index_type dn, I... i) const
     {
         detail::checkIndices(sizes(), dn, i...);

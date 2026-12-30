@@ -29,6 +29,24 @@
 #define STRINGIFY(x) #x
 #define TOSTRING(x) STRINGIFY(x)
 
+// Macro to verify that a given expression does not allocate memory. Usage example: `VERIFY_NO_ALLOCATION_VOID(buffer, at(1, 0, 2));`
+#define VERIFY_NO_ALLOCATION(instance, ...) \
+    do {                                    \
+        ScopedMemorySentinel sentinel;      \
+        (void)((instance).__VA_ARGS__);     \
+    } while (false)
+
+// Macro to verify that a given assignable expression does not allocate memory. Usage example: `VERIFY_NO_ALLOCATION_EQ(buffer, -3, at(1, 0, 2) = -3);`
+#define VERIFY_NO_ALLOCATION_EQ(instance, expected, ...)          \
+    do {                                                          \
+        auto&& result = [&]() -> decltype(auto) {                 \
+            ScopedMemorySentinel sentinel;                        \
+            return (instance).__VA_ARGS__;                        \
+        }();                                                      \
+        REQUIRE(result == (expected));                            \
+    } while (false)
+
+
 // Helper to allocate 3D data on stack
 #define BUILD_NC_ON_STACK_3_3_8(VARNAME) \
 std::vector<int> dataDim0_0 = TestCommon::createRandomVectorInt(8, 333); \
@@ -104,8 +122,22 @@ static auto fillWith3DSequence = [](auto& buffer)
 
 TEST_CASE("HyperBuffer Tests - Construction and Data Access")
 {
+    // test allocation (dimension-agnostic)
+    auto verifyAllocCommon = [](auto& buffer)
+    {
+        const auto& constBuffer = buffer;
+        VERIFY_NO_ALLOCATION(buffer, size(0));
+        VERIFY_NO_ALLOCATION(buffer, sizes());
+        VERIFY_NO_ALLOCATION(buffer, sizes().data());
+        VERIFY_NO_ALLOCATION(buffer, data());
+        VERIFY_NO_ALLOCATION(constBuffer, size(0));
+        VERIFY_NO_ALLOCATION(constBuffer, sizes());
+        VERIFY_NO_ALLOCATION(constBuffer, sizes().data());
+        VERIFY_NO_ALLOCATION(constBuffer, data());
+    };
+    
     // test read & write
-    auto verify1D = [](auto& buffer)
+    auto verify1D = [verifyAllocCommon](auto& buffer)
     {
         REQUIRE(buffer.sizes() == std::array<int, 1>{4});
         REQUIRE(buffer.size(0) == 4);
@@ -127,22 +159,20 @@ TEST_CASE("HyperBuffer Tests - Construction and Data Access")
         buffer.at(2) = -2;
         REQUIRE(buffer[2] == -2);
         
-        { // Verify all access operations do not allocate memory
-            ScopedMemorySentinel sentinel;
-            buffer[2] = -2;
-            buffer.at(3) = -888;
-            int d0 = buffer.size(0); SLB_UNUSED(d0);
-            const int* dims = buffer.sizes().data(); SLB_UNUSED(dims);
-            auto dimsArray = buffer.sizes(); SLB_UNUSED(dimsArray);
-            int* raw = buffer.data(); SLB_UNUSED(raw);
-            const auto& constBuffer = buffer;
-            const int* rawConst = constBuffer.data(); SLB_UNUSED(rawConst);
-        }
         // const operator[]
         const auto& constBuffer = buffer;
         REQUIRE(constBuffer[1] == -99);
+        
+        verifyAllocCommon(buffer);
+        VERIFY_NO_ALLOCATION_EQ(buffer, -3, operator[](2) = -3);
+        VERIFY_NO_ALLOCATION_EQ(buffer, -888, at(3) = -888);
+        VERIFY_NO_ALLOCATION_EQ(buffer, 4, size(0));
+        const auto* expectedData = constBuffer.data();
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, expectedData, data());
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, -3, operator[](2));
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, -888, at(3));
     };
-    auto verify2D = [](auto& buffer)
+    auto verify2D = [verifyAllocCommon](auto& buffer)
     {
         REQUIRE(buffer.sizes() == std::array<int, 2>{2, 4});
         REQUIRE(buffer.size(1) == 4);
@@ -169,16 +199,17 @@ TEST_CASE("HyperBuffer Tests - Construction and Data Access")
         buffer.at(1, 2) = -2;
         REQUIRE(buffer[1][2] == -2);
         
-        { // Verify all access operations do not allocate memory
-            ScopedMemorySentinel sentinel;
-            buffer[0][2] = -2;
-            int d0 = buffer.size(0); SLB_UNUSED(d0);
-            const int* dims = buffer.sizes().data(); SLB_UNUSED(dims);
-            auto dimsArray = buffer.sizes(); SLB_UNUSED(dimsArray);
-            int** raw = buffer.data(); SLB_UNUSED(raw);
-        }
+        const auto& constBuffer = buffer;
+        verifyAllocCommon(buffer);
+        VERIFY_NO_ALLOCATION_EQ(buffer, -4, operator[](0)[2] = -4);
+        VERIFY_NO_ALLOCATION_EQ(buffer, -888, at(1, 3) = -888);        
+        VERIFY_NO_ALLOCATION_EQ(buffer, 2, size(0));
+        const auto* expectedData = constBuffer.data();
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, expectedData, data());
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, -4, operator[](0)[2]);
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, -888, at(1, 3));
     };
-    auto verify3D = [](auto& buffer)
+    auto verify3D = [verifyAllocCommon](auto& buffer)
     {
         REQUIRE(buffer.sizes() == std::array<int, 3>{3, 3, 8});
         buffer[0][1][0] = -1;
@@ -199,16 +230,16 @@ TEST_CASE("HyperBuffer Tests - Construction and Data Access")
         REQUIRE(buffer.at(2, 2, 6) == -33);
         buffer.at(1, 2, 6) = 666;
         REQUIRE(buffer[1][2][6] == 666);
-        { // Verify all access operations do not allocate memory
-            ScopedMemorySentinel sentinel;
-            buffer[0][2][0] = -2;
-            int d0 = buffer.size(0); SLB_UNUSED(d0);
-            const int* dimsPtr = buffer.sizes().data(); SLB_UNUSED(dimsPtr);
-            auto dimsArray = buffer.sizes(); SLB_UNUSED(dimsArray);
-            int*** raw = buffer.data();     SLB_UNUSED(raw);
-            const auto& constBuffer = buffer;
-            const int* const* const* rawConst = constBuffer.data(); SLB_UNUSED(rawConst);
-        }
+        
+        const auto& constBuffer = buffer;
+        verifyAllocCommon(buffer);
+        VERIFY_NO_ALLOCATION_EQ(buffer, -8, operator[](0)[2][0] = -8);
+        VERIFY_NO_ALLOCATION_EQ(buffer, -888, at(1, 2, 5) = -888);
+        VERIFY_NO_ALLOCATION_EQ(buffer, 3, size(0));
+        const auto* expectedData = constBuffer.data();
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, expectedData, data());
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, -8, operator[](0)[2][0]);
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, -888, at(1, 2, 5));
     };
     
     SECTION("Owning") {
@@ -287,15 +318,10 @@ TEST_CASE("HyperBuffer Tests - Construction and Data Access")
         HyperBufferViewNC<int, 3> bufferFromStdArray(nonContiguousData, dims);
         verify3D(bufferFromStdArray);
         
-        { // Verify .at() operations do not allocate memory for HyperBufferViewNC
-            ScopedMemorySentinel sentinel;
-            buffer2D.at(1, 2) = -1;
-            int a = buffer2D.at(1, 2); SLB_UNUSED(a);
-            auto aa = buffer2D.subView(1); SLB_UNUSED(aa);
-            buffer3D.at(1, 2, 0) = -888;
-            int b = buffer3D.at(1, 2, 0); SLB_UNUSED(b);
-            auto bb = buffer3D.subView(1, 2); SLB_UNUSED(bb);
-        }
+        // Verify subview operations do not allocate memory for HyperBufferViewNC
+        auto rawData = buffer3D.data();
+        VERIFY_NO_ALLOCATION_EQ(buffer3D, rawData[1], subView(1).data());
+        VERIFY_NO_ALLOCATION_EQ(buffer3D, rawData[1][2], subView(1, 2).data());
     }
 }
 
@@ -621,14 +647,29 @@ TEST_CASE("HyperBuffer: flatData()")
         std::sort(view.flatData(), view.flatData() + view.elementCount());
         REQUIRE(view.front() == 42);
         REQUIRE(view.back() == 70);
+        
+        VERIFY_NO_ALLOCATION_EQ(buffer, data, flatData());
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, data, flatData());
+        VERIFY_NO_ALLOCATION_EQ(view, data, flatData());
+        VERIFY_NO_ALLOCATION_EQ(constView, data, flatData());
     }
     SECTION("1D variants")
     {
-        HyperBuffer<int, 1> owner(12);
+        HyperBuffer<int, 1> buffer(12);
         int values[12] = {};
         HyperBufferView<int, 1> view(values, 12);
+        REQUIRE(buffer.flatData() == buffer.data());
         REQUIRE(view.flatData() == values);
-        REQUIRE(owner.flatData() == owner.data());
+        
+        const auto& constBuffer = buffer;
+        const auto& constView = view;
+        
+        int* data = buffer.data();
+        int* dataV = &values[0];
+        VERIFY_NO_ALLOCATION_EQ(buffer, data, flatData());
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, data, flatData());
+        VERIFY_NO_ALLOCATION_EQ(view, dataV, flatData());
+        VERIFY_NO_ALLOCATION_EQ(constView, dataV, flatData());
     }
 }
 

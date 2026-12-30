@@ -102,7 +102,7 @@ In addition to information about the geometry (dimensions and extent thereof), t
 | `.data()` | access the start of highest dimension of the data | raw pointer (e.g. `float***`) | non-allocating | non-allocating  | non-allocating |
 | `.flatData()` | access the first data element in contiguous storage (if available) | pointer to 1D data | non-allocating | non-allocating | unavailable |
 | `operator[.]` | access the N-1 sub-dimension at the given index; can be chained: `h[3][0][6]` | raw pointer  (e.g. `float**`); data value reference if `N==1` | non-allocating | non-allocating  | non-allocating |
-| `at(...)` | bounds-checked scalar access (N arguments) | data value reference (e.g. `float&`) | non-allocating | non-allocating  | non-allocating |
+| `at(...)` | bounds-checked scalar access (N arguments). _Allocation can happen on out-of-bounds_ | data value reference (e.g. `float&`) | non-allocating | non-allocating  | non-allocating |
 | `subView(...)` | access data in any dimension (variable-length argument) | N-x view to the data | **allocating** | **allocating**  | non-allocating |
 | `begin()`, `end()`, `cbegin()`, `cend()` | forward iteration over scalars in row-major order | iterator | non-allocating | non-allocating | non-allocating |
 | `elementCount()`, `empty()` | scalar count and whether any extent is zero | count / bool | non-allocating | non-allocating | non-allocating |
