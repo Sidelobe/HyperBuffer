@@ -151,8 +151,11 @@ public:
     }
     
     // MARK: subView(...) -- returns <T,N-1> instance
-    SLB_FOR_NX_V decltype(auto) subView(index_type dn, I... i) const { return createSubBuffer(dn).subView(i...); }
-    SLB_FOR_NX   decltype(auto) subView(index_type dn)         const { return createSubBuffer(dn); }
+    // A subview of a const buffer has const elements (HyperBuffer<const T, ...>); that constness survives copies and `auto`.
+    SLB_FOR_NX_V decltype(auto) subView(index_type dn, I... i) const { return createConstSubBuffer(dn).subView(i...); }
+    SLB_FOR_NX   decltype(auto) subView(index_type dn)         const { return createConstSubBuffer(dn); }
+    SLB_FOR_NX_V decltype(auto) subView(index_type dn, I... i)       { return createSubBuffer(dn).subView(i...); }
+    SLB_FOR_NX   decltype(auto) subView(index_type dn)               { return createSubBuffer(dn); }
     
 private:
     std::array<index_type, N> lastIndices() const noexcept
@@ -162,11 +165,7 @@ private:
         return indices;
     }
 
-    /**
-     * @note The return object is explicitly constant qualified. The view carries no "const T" in its type,
-     * so the const-qualified temporary is the only thing preventing writes
-     */
-    const HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy> createSubBuffer(index_type index) const
+    HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy> createSubBuffer(index_type index)
     {
         SLB_ASSERT(index >= 0 && index < this->size(0), "Index out of range");
         auto subViewData = m_storage.getSubDimData(index);
@@ -174,9 +173,12 @@ private:
         return HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy>(subViewData, subViewDims);
     }
     
-    HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy> createSubBuffer(index_type index)
+    HyperBuffer<const T, N-1, typename StoragePolicy::ConstSubBufferPolicy> createConstSubBuffer(index_type index) const
     {
-        return std::as_const(*this).createSubBuffer(index);
+        SLB_ASSERT(index >= 0 && index < this->size(0), "Index out of range");
+        auto subViewData = m_storage.getConstSubDimData(index);
+        std::array<int, N-1> subViewDims = detail::StdArrayOperations::shaveOffFirstElement(sizes());
+        return HyperBuffer<const T, N-1, typename StoragePolicy::ConstSubBufferPolicy>(subViewData, subViewDims);
     }
     
 private:

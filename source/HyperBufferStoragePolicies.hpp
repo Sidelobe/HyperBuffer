@@ -9,6 +9,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <vector>
@@ -48,7 +49,8 @@ class StoragePolicyOwning
 
 public:
     static constexpr bool is_flat_storage = Alignment == 0;
-    using SubBufferPolicy = StoragePolicyView<T, N-1, Alignment>; // SubBuffers of an 'owning' are always a 'view' !
+    using SubBufferPolicy      = StoragePolicyView<T, N-1, Alignment>; // SubBuffers of an 'owning' are always a 'view' !
+    using ConstSubBufferPolicy = StoragePolicyView<const T, N-1, Alignment>; // ... with const elements, if obtained from a const buffer
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
@@ -101,6 +103,9 @@ public:
         const int offset = m_bufferGeometry.getDataArrayOffsetForHighestOrderSubDim(index);
         return getRawData(offset);
     }
+    
+    /** @return a read-only pointer to a subdimension of the data */
+    const T* getConstSubDimData(size_type index) const { return getSubDimData(index); }
 
     int size(int i) const { SLB_ASSERT(i >= 0 && i < N, "Dimension index out of range"); return m_bufferGeometry.getDimensionExtents()[i]; }
     const std::array<int, N>& sizes() const noexcept { return m_bufferGeometry.getDimensionExtents(); }
@@ -162,7 +167,8 @@ class StoragePolicyView
     
 public:
     static constexpr bool is_flat_storage = Alignment == 0;
-    using SubBufferPolicy = StoragePolicyView<T, N-1, Alignment>;
+    using SubBufferPolicy      = StoragePolicyView<T, N-1, Alignment>;
+    using ConstSubBufferPolicy = StoragePolicyView<const T, N-1, Alignment>;
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
@@ -172,15 +178,11 @@ public:
         m_pointers(m_bufferGeometry.getRequiredPointerArraySize())
     {
         SLB_ASSERT(m_externalData != nullptr);
-        if (Alignment != 0) {
-            void* aligned = m_externalData;
-            std::size_t space = 1;
-            SLB_ASSERT(std::align(static_cast<std::size_t>(Alignment), 1, aligned, space) != nullptr && aligned == m_externalData,
-                       "External data pointer does not satisfy requested alignment");
-        }
+        SLB_ASSERT(Alignment == 0 || reinterpret_cast<std::uintptr_t>(m_externalData) % static_cast<std::uintptr_t>(Alignment) == 0,
+                   "External data pointer does not satisfy requested alignment");
         m_bufferGeometry.hookupPointerArrayToData(m_externalData, m_pointers.data());
     }
-
+    
     /** Constructor that takes an existing (owning) Buffer and creates a (non-owning) View from it */
     explicit StoragePolicyView(StoragePolicyOwning<T, N, Alignment>& owningBufferPolicy) :
         m_bufferGeometry(owningBufferPolicy.sizes()),
@@ -225,6 +227,9 @@ public:
         return &m_externalData[offset];
     }
     
+    /** @return a read-only pointer to a subdimension of the data */
+    const T* getConstSubDimData(size_type index) const { return getSubDimData(index); }
+    
     int size(int i) const { SLB_ASSERT(i >= 0 && i < N, "Dimension index out of range"); return m_bufferGeometry.getDimensionExtents()[i]; }
     const std::array<int, N>& sizes() const noexcept { return m_bufferGeometry.getDimensionExtents(); }
     const T* getFlatData() const noexcept { return m_externalData; }
@@ -264,10 +269,12 @@ class StoragePolicyViewExtPointers
     using pointer_type              = typename detail::add_pointers_to_type<T, N>::type;
     using const_pointer_type        = typename detail::add_const_pointers_to_type<T, N>::type;
     using subdim_pointer_type       = typename detail::remove_pointers_from_type<pointer_type, 1>::type;
+    using const_element_subdim_pointer_type = typename detail::add_pointers_to_type<const T, N-1>::type;
     
 public:
     static constexpr bool is_flat_storage = false;
-    using SubBufferPolicy = StoragePolicyViewExtPointers<T, N-1>;
+    using SubBufferPolicy      = StoragePolicyViewExtPointers<T, N-1>;
+    using ConstSubBufferPolicy = StoragePolicyViewExtPointers<const T, N-1>;
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
@@ -300,6 +307,12 @@ public:
     subdim_pointer_type getSubDimData(size_type index) const
     {
         return m_externalData[index];
+    }
+    
+    /** @return a pointer to a subdimension of the data, with const-qualified elements (pointers stay as they are) */
+    const_element_subdim_pointer_type getConstSubDimData(size_type index) const
+    {
+        return reinterpret_cast<const_element_subdim_pointer_type>(m_externalData[index]);
     }
 
     int size(int i) const { SLB_ASSERT(i >= 0 && i < N, "Dimension index out of range"); return m_dimensionExtents[i]; }

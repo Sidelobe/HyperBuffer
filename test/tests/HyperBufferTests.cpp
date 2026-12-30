@@ -79,6 +79,7 @@ template<bool IsFlat>
 struct CustomPolicy {
     static constexpr bool is_flat_storage = IsFlat;
     using SubBufferPolicy = CustomPolicy;
+    using ConstSubBufferPolicy = CustomPolicy;
 };
 using CustomFlatPolicy = CustomPolicy<true>;
 using CustomNonFlatPolicy = CustomPolicy<false>;
@@ -711,6 +712,76 @@ TEST_CASE("HyperBuffer: flatData()")
         VERIFY_NO_ALLOCATION_EQ(constBuffer, data, flatData());
         VERIFY_NO_ALLOCATION_EQ(view, dataV, flatData());
         VERIFY_NO_ALLOCATION_EQ(constView, dataV, flatData());
+    }
+}
+
+TEST_CASE("HyperBuffer: subView const correctness")
+{
+    // const buffers yield subviews with const elements (also after copying to `auto`), mutable buffers yield mutable ones
+    auto verify = [](auto& buffer)
+    {
+        const auto& constBuffer = buffer;
+        auto constSub2D = constBuffer.subView(1);
+        auto constSub1D = constBuffer.subView(1, 1);
+        auto constSub1DNested = constSub2D.subView(1);
+        auto sub2D = buffer.subView(1);
+        auto sub1D = buffer.subView(1, 1);
+        auto sub1DNested = sub2D.subView(1);
+
+        static_assert(std::is_same<typename decltype(constSub2D)::value_type, const int>::value, "Elements must be const");
+        static_assert(std::is_same<typename decltype(constSub1D)::value_type, const int>::value, "Elements must be const");
+        static_assert(std::is_same<typename decltype(constSub1DNested)::value_type, const int>::value, "Elements must be const");
+        static_assert(std::is_same<typename decltype(sub2D)::value_type, int>::value, "Elements must be mutable");
+        static_assert(std::is_same<typename decltype(sub1D)::value_type, int>::value, "Elements must be mutable");
+        static_assert(std::is_same<typename decltype(sub1DNested)::value_type, int>::value, "Elements must be mutable");
+        static_assert(!std::is_assignable<decltype(constSub1D[0]), int>::value, "Cannot write to a const subview");
+        static_assert(!std::is_assignable<decltype(constSub1D.at(0)), int>::value, "Cannot write to a const subview");
+        static_assert(!std::is_assignable<decltype(constSub2D[0][0]), int>::value, "Cannot write to a const subview");
+        static_assert(!std::is_assignable<int*&, decltype(constSub1D.data())>::value, "Cannot obtain mutable pointer");
+        static_assert(std::is_assignable<decltype(sub1D[0]), int>::value, "Can write to a mutable subview");
+
+        REQUIRE(constSub1D.at(2) == buffer.at(1, 1, 2));
+        REQUIRE(constSub1DNested[2] == constSub1D[2]);
+        REQUIRE(constSub1D.data() == &buffer.at(1, 1, 0));
+        REQUIRE(sub1DNested.data() == sub1D.data());
+
+        const int original = buffer.at(1, 1, 2);
+        sub1D[2] = original + 100;
+        REQUIRE(buffer.at(1, 1, 2) == original + 100); // views refer to the original data
+        REQUIRE(constSub1D.at(2) == original + 100);
+        sub1D[2] = original;
+    };
+
+    SECTION("owning") {
+        HyperBuffer<int, 3> buffer(2, 2, 3);
+        fillWith3DSequence(buffer);
+        verify(buffer);
+    }
+    SECTION("owning - aligned") {
+        HyperBufferAligned<int, 3, 64> buffer(2, 2, 3);
+        fillWith3DSequence(buffer);
+        verify(buffer);
+    }
+    SECTION("view") {
+        HyperBuffer<int, 3> owner(2, 2, 3);
+        fillWith3DSequence(owner);
+        HyperBufferView<int, 3> view(owner);
+        verify(view);
+    }
+    SECTION("view - aligned") {
+        HyperBufferAligned<int, 3, 64> owner(2, 2, 3);
+        fillWith3DSequence(owner);
+        HyperBufferViewAligned<int, 3, 64> view(owner);
+        verify(view);
+    }
+    SECTION("external-pointers view") {
+        int a[3] = {0, 1, 2};
+        int b[3] = {3, 4, 5};
+        int* plane0[] = {a, b};
+        int* plane1[] = {a, b};
+        int** planes[] = {plane0, plane1};
+        HyperBufferViewExtPointers<int, 3> view(planes, 2, 2, 3);
+        verify(view);
     }
 }
 
