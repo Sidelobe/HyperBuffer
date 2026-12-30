@@ -1053,13 +1053,13 @@ private:
  *  of the dimensions have to be supplied during construction. Both pointer and data memory are stored externally
  *  (this class has no ownership).
  *
- *  The pre-allocated data is expected to be stored in individual, non-contiguous memory blocks. Only the lowest-orderd
+ *  The externally-provided pointers may refer to separate or contiguous data blocks.
  *
  *  - Template parameters: T=data type (e.g. float),  N=dimension (e.g. 3)
  *
  */
 template<typename T, int N>
-class StoragePolicyViewNonContiguous
+class StoragePolicyViewExtPointers
 {
     using size_type                 = int;
     using pointer_type              = typename detail::add_pointers_to_type<T, N>::type;
@@ -1068,11 +1068,11 @@ class StoragePolicyViewNonContiguous
     
 public:
     static constexpr bool is_flat_storage = false;
-    using SubBufferPolicy = StoragePolicyViewNonContiguous<T, N-1>;
+    using SubBufferPolicy = StoragePolicyViewExtPointers<T, N-1>;
     
     /** Constructor that takes the extents of the dimensions as a variable argument list */
     template<typename... I>
-    explicit StoragePolicyViewNonContiguous(pointer_type preAllocatedData, I... i) :
+    explicit StoragePolicyViewExtPointers(pointer_type preAllocatedData, I... i) :
         m_dimensionExtents{static_cast<int>(i)...},
         m_externalData(preAllocatedData)
     {
@@ -1081,7 +1081,7 @@ public:
     }
             
     /** Constructor that takes the extents of the dimensions as a std::array */
-    StoragePolicyViewNonContiguous(pointer_type preAllocatedData, std::array<int, N> dimensionExtents) :
+    StoragePolicyViewExtPointers(pointer_type preAllocatedData, std::array<int, N> dimensionExtents) :
         m_dimensionExtents(dimensionExtents),
         m_externalData(preAllocatedData)
     {
@@ -1089,7 +1089,7 @@ public:
     }
     
     /** Constructor that takes the extents of the dimensions as a std::vector */
-    StoragePolicyViewNonContiguous(pointer_type preAllocatedData, std::vector<int> dimensionExtentsVector) :
+    StoragePolicyViewExtPointers(pointer_type preAllocatedData, std::vector<int> dimensionExtentsVector) :
         m_externalData(preAllocatedData)
     {
         SLB_ASSERT(dimensionExtentsVector.size() == N, "Incorrect number of dimension extents");
@@ -1300,7 +1300,7 @@ namespace slb
  *    StoragePolicy:
  *      -# 'Owning' (default): uses the native memory model and has full ownership of the multi-dimensional data
  *      -# 'View': same memory model as 'owning', but without ownership: uses an externally-allocated 1-D data block
- *      -# 'Non-Contiguous View': uses externally-allocated non-contiguously allocated data
+ *      -# 'External Pointers View': uses externally-allocated pointers and data
  *    Optional aligned owning and view aliases are available as HyperBufferAligned<T,N,Alignment> and
  *    HyperBufferViewAligned<T,N,Alignment>.
  *
@@ -1387,7 +1387,7 @@ public:
     SLB_FOR_N1                  const T& operator[] (index_type i) const { return m_storage.getDataPointer_N1()[i]; }
     SLB_FOR_N1                        T& operator[] (index_type i)       { return m_storage.getDataPointer_N1()[i]; }
 
-    // MARK: at(...) -- Exists only for call with N parameters, returns data. Bounds-checked and allocation-free.
+    // MARK: at(...) -- Exists only for call with N parameters, returns data. Bounds-checked; allocation-free on success.
     SLB_FOR_NX_N const T& at(index_type dn, I... i) const
     {
         detail::checkIndices(sizes(), dn, i...);
@@ -1451,7 +1451,7 @@ template<typename T, int N>
 using HyperBufferView = HyperBuffer<T, N, StoragePolicyView <T, N>>;
 
 template<typename T, int N>
-using HyperBufferViewNC = HyperBuffer<T, N, StoragePolicyViewNonContiguous <T, N>>;
+using HyperBufferViewExtPointers = HyperBuffer<T, N, StoragePolicyViewExtPointers <T, N>>;
 
 namespace detail
 {

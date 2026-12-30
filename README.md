@@ -40,7 +40,7 @@ HyperBuffer<int, 8> buffer8D (3, 4, 3, 1, 6, 256, 11, 7);
 // Wrapper for existing multi-dimensional data (zero dynamic memory allocation!)
 float bufferL[]{ 0.1f, 0.2f, 0.3f };  float bufferR[]{ -0.1f, -0.2f, -0.3f };
 float* stereoBuffer[2] = { bufferL, bufferR };
-HyperBufferViewNC<float, 2> wrapper(stereoBuffer, 2, 3);
+HyperBufferViewExtPointers<float, 2> wrapper(stereoBuffer, 2, 3);
 wrapper[0][1] = 0.22f; // access left channel, second sample
 
 wrapper.fill(0.0f);
@@ -48,7 +48,7 @@ for (float& sample : wrapper) {
     sample += 0.5f; // row-major, last index fastest
 }
 auto count = wrapper.elementCount();          // total number elements over all dims
-float* contiguous = buffer2D.flatData();      // not available on HyperBufferViewNC
+float* contiguous = buffer2D.flatData();      // not available on HyperBufferViewExtPointers
 ```
 
 ### Requirements / Compatibility
@@ -87,22 +87,22 @@ Thanks to the chosen memory model, the entire data and pointer memory is each **
 |---------------------|------------------------------------------|-------------------------------------------------------------------------------------------------------|
 | `HyperBuffer`       | owns/allocates pointers & data                     | Storing multi-dimensional data and providing a simple and safe API to it.                                                                                                      |
 | `HyperBufferView`   | owns pointers, externally-allocated data | View for existing data in the HyperBuffer memory format (contiguous 1D memory) - e.g. a view to a sub-dimension of `HyperBuffer`                                                                          |
-| `HyperBufferViewNC` | externally-allocated pointers & data | Wrapper for existing multi-dimensional data (non-contiguous memory, e.g. `float**`); gives it the same API as `HyperBuffer` |
+| `HyperBufferViewExtPointers` | externally-allocated pointers & data | Wrapper for existing multi-dimensional data (e.g. `float**`), whether contiguous or not; gives it the same API as `HyperBuffer` |
 
-Furthermore, `HyperBufferAligned` and `HyperBufferViewAligned` are aligned variants of their respective incarnations. The view for non-contiguous data is not applicable here.
+Furthermore, `HyperBufferAligned` and `HyperBufferViewAligned` are aligned variants of their respective incarnations. There is no aligned variant of the external-pointers view.
 
->**Note**: Behaviour on copy & move: `HyperBuffer` copies/moves the data like a normal object with data ownership. When copying `HyperBufferViewNC ` and `HyperBufferView`, however, the data is not duplicated - the copy references the original data as well.
+>**Note**: Behaviour on copy & move: `HyperBuffer` copies/moves the data like a normal object with data ownership. When copying `HyperBufferViewExtPointers` and `HyperBufferView`, however, the data is not duplicated - the copy references the original data as well.
 
 ### API features & Memory Management:
 
 In addition to information about the geometry (dimensions and extent thereof), the API has several ways of accessing data:
 
-| function    | description   | return value       | `HyperBuffer`  | `HyperBufferView` | `HyperBufferViewNC` |
+| function    | description   | return value       | `HyperBuffer`  | `HyperBufferView` | `HyperBufferViewExtPointers` |
 |-------------|---------------|--------------------|----------------|:---------------:|:--------------:|
 | `.data()` | access the start of highest dimension of the data | raw pointer (e.g. `float***`) | non-allocating | non-allocating  | non-allocating |
 | `.flatData()` | access the first data element in contiguous storage (if available) | pointer to 1D data | non-allocating | non-allocating | unavailable |
 | `operator[.]` | access the N-1 sub-dimension at the given index; can be chained: `h[3][0][6]` | raw pointer  (e.g. `float**`); data value reference if `N==1` | non-allocating | non-allocating  | non-allocating |
-| `at(...)` | bounds-checked scalar access (N arguments) | data value reference (e.g. `float&`) | non-allocating | non-allocating  | non-allocating |
+| `at(...)` | bounds-checked scalar access (N arguments). _Allocation can happen on out-of-bounds_ | data value reference (e.g. `float&`) | non-allocating | non-allocating  | non-allocating |
 | `subView(...)` | access data in any dimension (variable-length argument) | N-x view to the data | **allocating** | **allocating**  | non-allocating |
 | `begin()`, `end()`, `cbegin()`, `cend()` | forward iteration over scalars in row-major order | iterator | non-allocating | non-allocating | non-allocating |
 | `elementCount()`, `empty()` | scalar count and whether any extent is zero | count / bool | non-allocating | non-allocating | non-allocating |

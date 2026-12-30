@@ -41,7 +41,7 @@ namespace slb
  *    StoragePolicy:
  *      -# 'Owning' (default): uses the native memory model and has full ownership of the multi-dimensional data
  *      -# 'View': same memory model as 'owning', but without ownership: uses an externally-allocated 1-D data block
- *      -# 'Non-Contiguous View': uses externally-allocated non-contiguously allocated data
+ *      -# 'External Pointers View': uses externally-allocated pointers and data
  *    Optional aligned owning and view aliases are available as HyperBufferAligned<T,N,Alignment> and
  *    HyperBufferViewAligned<T,N,Alignment>.
  *
@@ -128,7 +128,7 @@ public:
     SLB_FOR_N1                  const T& operator[] (index_type i) const { return m_storage.getDataPointer_N1()[i]; }
     SLB_FOR_N1                        T& operator[] (index_type i)       { return m_storage.getDataPointer_N1()[i]; }
 
-    // MARK: at(...) -- Exists only for call with N parameters, returns data. Bounds-checked and allocation-free.
+    // MARK: at(...) -- Exists only for call with N parameters, returns data. Bounds-checked; allocation-free on success.
     SLB_FOR_NX_N const T& at(index_type dn, I... i) const
     {
         detail::checkIndices(sizes(), dn, i...);
@@ -192,7 +192,7 @@ template<typename T, int N>
 using HyperBufferView = HyperBuffer<T, N, StoragePolicyView <T, N>>;
 
 template<typename T, int N>
-using HyperBufferViewNC = HyperBuffer<T, N, StoragePolicyViewNonContiguous <T, N>>;
+using HyperBufferViewExtPointers = HyperBuffer<T, N, StoragePolicyViewExtPointers <T, N>>;
 
 namespace detail
 {

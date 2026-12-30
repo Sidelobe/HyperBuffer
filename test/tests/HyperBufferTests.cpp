@@ -29,8 +29,26 @@
 #define STRINGIFY(x) #x
 #define TOSTRING(x) STRINGIFY(x)
 
+// Macro to verify that a given expression does not allocate memory. Usage example: `VERIFY_NO_ALLOCATION_VOID(buffer, at(1, 0, 2));`
+#define VERIFY_NO_ALLOCATION(instance, ...) \
+    do {                                    \
+        ScopedMemorySentinel sentinel;      \
+        (void)((instance).__VA_ARGS__);     \
+    } while (false)
+
+// Macro to verify that a given assignable expression does not allocate memory. Usage example: `VERIFY_NO_ALLOCATION_EQ(buffer, -3, at(1, 0, 2) = -3);`
+#define VERIFY_NO_ALLOCATION_EQ(instance, expected, ...)          \
+    do {                                                          \
+        auto&& result = [&]() -> decltype(auto) {                 \
+            ScopedMemorySentinel sentinel;                        \
+            return (instance).__VA_ARGS__;                        \
+        }();                                                      \
+        REQUIRE(result == (expected));                            \
+    } while (false)
+
+
 // Helper to allocate 3D data on stack
-#define BUILD_NC_ON_STACK_3_3_8(VARNAME) \
+#define BUILD_EXT_POINTERS_3_3_8(VARNAME) \
 std::vector<int> dataDim0_0 = TestCommon::createRandomVectorInt(8, 333); \
 std::vector<int> dataDim0_1 = TestCommon::createRandomVectorInt(8, 666); \
 std::vector<int> dataDim0_2 = TestCommon::createRandomVectorInt(8, 999); \
@@ -56,7 +74,7 @@ struct HasFlatData<Buffer, decltype(void(std::declval<Buffer&>().flatData()))> :
 
 using StorageOwning = HyperBuffer<int, 3>;
 using StorageView = HyperBufferView<int, 3>;
-using StorageViewNC = HyperBufferViewNC<int, 3>;
+using StorageViewExtPointers = HyperBufferViewExtPointers<int, 3>;
 template<bool IsFlat>
 struct CustomPolicy {
     static constexpr bool is_flat_storage = IsFlat;
@@ -67,7 +85,7 @@ using CustomNonFlatPolicy = CustomPolicy<false>;
 
 // MARK: static tests to verify Storage Policies
 static_assert(HasFlatData<StorageOwning>::value && HasFlatData<StorageView>::value, "Contiguous buffers expose flat data");
-static_assert(!HasFlatData<StorageViewNC>::value && !HasFlatData<HyperBufferViewNC<int, 1>>::value, "NC views do not expose flat data");
+static_assert(!HasFlatData<StorageViewExtPointers>::value && !HasFlatData<HyperBufferViewExtPointers<int, 1>>::value, "External-pointers views do not expose flat data");
 static_assert(HasFlatData<HyperBuffer<int, 3, CustomFlatPolicy>>::value, "Custom flat policies expose flat data");
 static_assert(!HasFlatData<HyperBuffer<int, 3, CustomNonFlatPolicy>>::value, "Custom non-flat policies do not expose flat data");
 static_assert(std::is_same<decltype(std::declval<const StorageOwning&>().flatData()), const int*>::value, "Const flat data");
@@ -104,8 +122,22 @@ static auto fillWith3DSequence = [](auto& buffer)
 
 TEST_CASE("HyperBuffer Tests - Construction and Data Access")
 {
+    // test allocation (dimension-agnostic)
+    auto verifyAllocCommon = [](auto& buffer)
+    {
+        const auto& constBuffer = buffer;
+        VERIFY_NO_ALLOCATION(buffer, size(0));
+        VERIFY_NO_ALLOCATION(buffer, sizes());
+        VERIFY_NO_ALLOCATION(buffer, sizes().data());
+        VERIFY_NO_ALLOCATION(buffer, data());
+        VERIFY_NO_ALLOCATION(constBuffer, size(0));
+        VERIFY_NO_ALLOCATION(constBuffer, sizes());
+        VERIFY_NO_ALLOCATION(constBuffer, sizes().data());
+        VERIFY_NO_ALLOCATION(constBuffer, data());
+    };
+    
     // test read & write
-    auto verify1D = [](auto& buffer)
+    auto verify1D = [verifyAllocCommon](auto& buffer)
     {
         REQUIRE(buffer.sizes() == std::array<int, 1>{4});
         REQUIRE(buffer.size(0) == 4);
@@ -127,22 +159,17 @@ TEST_CASE("HyperBuffer Tests - Construction and Data Access")
         buffer.at(2) = -2;
         REQUIRE(buffer[2] == -2);
         
-        { // Verify all access operations do not allocate memory
-            ScopedMemorySentinel sentinel;
-            buffer[2] = -2;
-            buffer.at(3) = -888;
-            int d0 = buffer.size(0); SLB_UNUSED(d0);
-            const int* dims = buffer.sizes().data(); SLB_UNUSED(dims);
-            auto dimsArray = buffer.sizes(); SLB_UNUSED(dimsArray);
-            int* raw = buffer.data(); SLB_UNUSED(raw);
-            const auto& constBuffer = buffer;
-            const int* rawConst = constBuffer.data(); SLB_UNUSED(rawConst);
-        }
         // const operator[]
         const auto& constBuffer = buffer;
         REQUIRE(constBuffer[1] == -99);
+        
+        verifyAllocCommon(buffer);
+        VERIFY_NO_ALLOCATION_EQ(buffer, -3, operator[](2) = -3);
+        VERIFY_NO_ALLOCATION_EQ(buffer, -888, at(3) = -888);
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, -3, operator[](2));
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, -888, at(3));
     };
-    auto verify2D = [](auto& buffer)
+    auto verify2D = [verifyAllocCommon](auto& buffer)
     {
         REQUIRE(buffer.sizes() == std::array<int, 2>{2, 4});
         REQUIRE(buffer.size(1) == 4);
@@ -169,16 +196,14 @@ TEST_CASE("HyperBuffer Tests - Construction and Data Access")
         buffer.at(1, 2) = -2;
         REQUIRE(buffer[1][2] == -2);
         
-        { // Verify all access operations do not allocate memory
-            ScopedMemorySentinel sentinel;
-            buffer[0][2] = -2;
-            int d0 = buffer.size(0); SLB_UNUSED(d0);
-            const int* dims = buffer.sizes().data(); SLB_UNUSED(dims);
-            auto dimsArray = buffer.sizes(); SLB_UNUSED(dimsArray);
-            int** raw = buffer.data(); SLB_UNUSED(raw);
-        }
+        const auto& constBuffer = buffer;
+        verifyAllocCommon(buffer);
+        VERIFY_NO_ALLOCATION_EQ(buffer, -4, operator[](0)[2] = -4);
+        VERIFY_NO_ALLOCATION_EQ(buffer, -888, at(1, 3) = -888);        
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, -4, operator[](0)[2]);
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, -888, at(1, 3));
     };
-    auto verify3D = [](auto& buffer)
+    auto verify3D = [verifyAllocCommon](auto& buffer)
     {
         REQUIRE(buffer.sizes() == std::array<int, 3>{3, 3, 8});
         buffer[0][1][0] = -1;
@@ -199,16 +224,13 @@ TEST_CASE("HyperBuffer Tests - Construction and Data Access")
         REQUIRE(buffer.at(2, 2, 6) == -33);
         buffer.at(1, 2, 6) = 666;
         REQUIRE(buffer[1][2][6] == 666);
-        { // Verify all access operations do not allocate memory
-            ScopedMemorySentinel sentinel;
-            buffer[0][2][0] = -2;
-            int d0 = buffer.size(0); SLB_UNUSED(d0);
-            const int* dimsPtr = buffer.sizes().data(); SLB_UNUSED(dimsPtr);
-            auto dimsArray = buffer.sizes(); SLB_UNUSED(dimsArray);
-            int*** raw = buffer.data();     SLB_UNUSED(raw);
-            const auto& constBuffer = buffer;
-            const int* const* const* rawConst = constBuffer.data(); SLB_UNUSED(rawConst);
-        }
+        
+        const auto& constBuffer = buffer;
+        verifyAllocCommon(buffer);
+        VERIFY_NO_ALLOCATION_EQ(buffer, -8, operator[](0)[2][0] = -8);
+        VERIFY_NO_ALLOCATION_EQ(buffer, -888, at(1, 2, 5) = -888);
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, -8, operator[](0)[2][0]);
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, -888, at(1, 2, 5));
     };
     
     SECTION("Owning") {
@@ -267,35 +289,38 @@ TEST_CASE("HyperBuffer Tests - Construction and Data Access")
         verify3D(bufferFromStdArray);
     }
 
-    SECTION("External Memory Allocation (Non-Contiguous)") {
+    SECTION("External pointers to contiguous data") {
+        int data[2 * 4] = {};
+        int* rows[] = {data, data + 4};
+        HyperBufferViewExtPointers<int, 2> buffer(rows, 2, 4);
+        verify2D(buffer);
+        REQUIRE(data[7] == -888);
+    }
+
+    SECTION("External pointers and data") {
         std::vector<int> oneD = TestCommon::createRandomVectorInt(4, 123);
-        HyperBufferViewNC<int, 1> buffer1D(oneD.data(), oneD.size());
+        HyperBufferViewExtPointers<int, 1> buffer1D(oneD.data(), oneD.size());
         verify1D(buffer1D);
 
         std::vector<int> xdataDim0_0 = TestCommon::createRandomVectorInt(4, 333);
         std::vector<int> xdataDim0_1 = TestCommon::createRandomVectorInt(4, 666);
         int* xdataDim1_0[] = { xdataDim0_0.data(), xdataDim0_1.data() };
-        HyperBufferViewNC<int, 2> buffer2D(xdataDim1_0, 2, 4);
+        HyperBufferViewExtPointers<int, 2> buffer2D(xdataDim1_0, 2, 4);
         verify2D(buffer2D);
 
-        BUILD_NC_ON_STACK_3_3_8(nonContiguousData);
-        HyperBufferViewNC<int, 3> buffer3D(nonContiguousData, 3, 3, 8);
+        BUILD_EXT_POINTERS_3_3_8(externalPointerData);
+        HyperBufferViewExtPointers<int, 3> buffer3D(externalPointerData, 3, 3, 8);
         verify3D(buffer3D);
 
         // Constructor via std::array
         std::array<int, 3> dims  {3, 3, 8};
-        HyperBufferViewNC<int, 3> bufferFromStdArray(nonContiguousData, dims);
+        HyperBufferViewExtPointers<int, 3> bufferFromStdArray(externalPointerData, dims);
         verify3D(bufferFromStdArray);
         
-        { // Verify .at() operations do not allocate memory for HyperBufferViewNC
-            ScopedMemorySentinel sentinel;
-            buffer2D.at(1, 2) = -1;
-            int a = buffer2D.at(1, 2); SLB_UNUSED(a);
-            auto aa = buffer2D.subView(1); SLB_UNUSED(aa);
-            buffer3D.at(1, 2, 0) = -888;
-            int b = buffer3D.at(1, 2, 0); SLB_UNUSED(b);
-            auto bb = buffer3D.subView(1, 2); SLB_UNUSED(bb);
-        }
+        // Verify subview operations do not allocate memory for HyperBufferViewExtPointers
+        auto rawData = buffer3D.data();
+        VERIFY_NO_ALLOCATION_EQ(buffer3D, rawData[1], subView(1).data());
+        VERIFY_NO_ALLOCATION_EQ(buffer3D, rawData[1][2], subView(1, 2).data());
     }
 }
 
@@ -347,24 +372,24 @@ TEST_CASE("HyperBuffer ctor: different dimension variants")
         REQUIRE(&owner[1][3] == &nonOwner[1][3]);
     }
     
-    SECTION("non-contiguous view") {
+    SECTION("external-pointers view") {
         int* data [32];
-        HyperBufferViewNC<int, 2> hostClass(data, 3, 5); // calls int ctor
+        HyperBufferViewExtPointers<int, 2> hostClass(data, 3, 5); // calls int ctor
         REQUIRE(hostClass.sizes() == std::array<int, 2>({3, 5}));
         std::array<int, 2> dimArray = {3, 5};
-        HyperBufferViewNC<int, 2> hostClass2(data, dimArray); // calls array ctor
+        HyperBufferViewExtPointers<int, 2> hostClass2(data, dimArray); // calls array ctor
         REQUIRE(hostClass2.sizes() == std::array<int, 2>({3, 5}));
         std::vector<int> dimVector = {3, 5};
-        HyperBufferViewNC<int, 2> hostClass3(data, dimVector); // calls int* ctor
+        HyperBufferViewExtPointers<int, 2> hostClass3(data, dimVector); // calls int* ctor
         REQUIRE(hostClass3.sizes() == std::array<int, 2>({3, 5}));
         
-        REQUIRE_THROWS(HyperBufferViewNC<int, 2>(data, std::vector<int>{})); // empty
-        REQUIRE_THROWS(HyperBufferViewNC<int, 2>(data, std::vector<int>{4})); // missing one dimension
-        REQUIRE_THROWS(HyperBufferViewNC<int, 2>(data, std::vector<int>{2, 3, 64})); // one dimension too many
+        REQUIRE_THROWS(HyperBufferViewExtPointers<int, 2>(data, std::vector<int>{})); // empty
+        REQUIRE_THROWS(HyperBufferViewExtPointers<int, 2>(data, std::vector<int>{4})); // missing one dimension
+        REQUIRE_THROWS(HyperBufferViewExtPointers<int, 2>(data, std::vector<int>{2, 3, 64})); // one dimension too many
 
-        REQUIRE_THROWS(HyperBufferViewNC<int, 1>(nullptr, 0));
-        REQUIRE_THROWS(HyperBufferViewNC<int, 2>(data, 0, 0));
-        REQUIRE_THROWS(HyperBufferViewNC<int, 2>(data, 1, -20));
+        REQUIRE_THROWS(HyperBufferViewExtPointers<int, 1>(nullptr, 0));
+        REQUIRE_THROWS(HyperBufferViewExtPointers<int, 2>(data, 0, 0));
+        REQUIRE_THROWS(HyperBufferViewExtPointers<int, 2>(data, 1, -20));
     }
 }
 
@@ -473,7 +498,7 @@ TEST_CASE("HyperBuffer: dimension extents")
         HyperBufferViewAligned<int, 3, 64> view(buffer);
         verify(view);
     }
-    SECTION("non-contiguous 3D view")
+    SECTION("external-pointers 3D view")
     {
         int a[3] = {};
         int b[3] = {};
@@ -482,7 +507,7 @@ TEST_CASE("HyperBuffer: dimension extents")
         int* plane0[] = {a, b};
         int* plane1[] = {c, d};
         int** planes[] = {plane0, plane1};
-        HyperBufferViewNC<int, 3> view(planes, 2, 2, 3);
+        HyperBufferViewExtPointers<int, 3> view(planes, 2, 2, 3);
         verify(view);
         auto sub = view.subView(1);
         REQUIRE(sub.elementCount() == 6);
@@ -492,18 +517,24 @@ TEST_CASE("HyperBuffer: dimension extents")
         HyperBuffer<int, 1> owner(12);
         int values[12] = {};
         HyperBufferView<int, 1> view(values, 12);
-        HyperBufferViewNC<int, 1> nc(values, 12);
+        HyperBufferViewExtPointers<int, 1> extPointers(values, 12);
         REQUIRE(owner.elementCount() == 12);
         REQUIRE(view.elementCount() == 12);
-        REQUIRE(nc.elementCount() == 12);
+        REQUIRE(extPointers.elementCount() == 12);
         REQUIRE_FALSE(owner.empty());
         REQUIRE_FALSE(view.empty());
-        REQUIRE_FALSE(nc.empty());
+        REQUIRE_FALSE(extPointers.empty());
+        VERIFY_NO_ALLOCATION_EQ(owner, false, empty());
+        VERIFY_NO_ALLOCATION_EQ(view, false, empty());
+        VERIFY_NO_ALLOCATION_EQ(extPointers, false, empty());
+        VERIFY_NO_ALLOCATION_EQ(owner, 12, elementCount());
+        VERIFY_NO_ALLOCATION_EQ(view, 12, elementCount());
+        VERIFY_NO_ALLOCATION_EQ(extPointers, 12, elementCount());
     }
     SECTION("maximum element count")
     {
         int* unusedRows[] = {nullptr};
-        HyperBufferViewNC<int, 2> maximum(unusedRows, INT_MAX, 1);
+        HyperBufferViewExtPointers<int, 2> maximum(unusedRows, INT_MAX, 1);
         REQUIRE(maximum.elementCount() == INT_MAX);
     }
 }
@@ -529,20 +560,56 @@ TEST_CASE("HyperBuffer: iterators")
         REQUIRE(constBuffer.back() == -2);
 
         int sum = 0;
+        int mutableSum = 0;
+        int explicitConstSum = 0;
         int first = 0;
         int last = 0;
         {
             ScopedMemorySentinel sentinel;
             buffer.fill(42);
+            for (auto it = buffer.begin(); it != buffer.end(); ++it) {
+                mutableSum += *it;
+                ++*it;
+            }
             for (const auto& value : constBuffer) {
                 sum += value;
             }
+            for (auto it = buffer.cbegin(); it != buffer.cend(); it++) {
+                explicitConstSum += *it;
+            }
+            buffer.fill(42);
             first = constBuffer.front();
             last = constBuffer.back();
         }
-        REQUIRE(sum == 42 * 12);
+        REQUIRE(mutableSum == 42 * 12);
+        REQUIRE(sum == 43 * 12);
+        REQUIRE(explicitConstSum == 43 * 12);
         REQUIRE(first == 42);
         REQUIRE(last == 42);
+
+        auto mutableIt = buffer.begin();
+        auto second = mutableIt;
+        ++second;
+        auto constIt = constBuffer.begin();
+        VERIFY_NO_ALLOCATION_EQ(buffer, mutableIt, begin());
+        VERIFY_NO_ALLOCATION_EQ(buffer, buffer.end(), end());
+        VERIFY_NO_ALLOCATION_EQ(buffer, constIt, cbegin());
+        VERIFY_NO_ALLOCATION_EQ(buffer, constBuffer.end(), cend());
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, constIt, begin());
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, constBuffer.end(), end());
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, constIt, cbegin());
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, constBuffer.end(), cend());
+        VERIFY_NO_ALLOCATION_EQ(mutableIt, &buffer.front(), operator->());
+        VERIFY_NO_ALLOCATION_EQ(constIt, &constBuffer.front(), operator->());
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, &constBuffer.front(), cbegin().operator->());
+        VERIFY_NO_ALLOCATION_EQ(mutableIt, 40, operator*() = 40);
+        VERIFY_NO_ALLOCATION_EQ(second, 41, operator*() = 41);
+        VERIFY_NO_ALLOCATION_EQ(mutableIt, buffer.begin(), operator++(0));
+        VERIFY_NO_ALLOCATION_EQ(mutableIt, 41, operator*());
+        VERIFY_NO_ALLOCATION_EQ(constIt, constBuffer.begin(), operator++(0));
+        VERIFY_NO_ALLOCATION_EQ(constIt, 41, operator*());
+        *buffer.begin() = 42;
+        *mutableIt = 42;
     };
 
     SECTION("owning 3D and contiguous view")
@@ -569,7 +636,7 @@ TEST_CASE("HyperBuffer: iterators")
         HyperBufferViewAligned<int, 3, 64> view(buffer);
         verify(view);
     }
-    SECTION("disjoint non-contiguous 3D rows")
+    SECTION("external pointers with disjoint 3D rows")
     {
         int a[3] = {};
         int b[3] = {};
@@ -578,7 +645,7 @@ TEST_CASE("HyperBuffer: iterators")
         int* plane0[] = {a, b};
         int* plane1[] = {c, d};
         int** planes[] = {plane0, plane1};
-        HyperBufferViewNC<int, 3> view(planes, 2, 2, 3);
+        HyperBufferViewExtPointers<int, 3> view(planes, 2, 2, 3);
         verify(view);
         auto sub = view.subView(1);
         sub.fill(9);
@@ -591,10 +658,10 @@ TEST_CASE("HyperBuffer: iterators")
         HyperBuffer<int, 1> owner(12);
         int values[12] = {};
         HyperBufferView<int, 1> view(values, 12);
-        HyperBufferViewNC<int, 1> nc(values, 12);
+        HyperBufferViewExtPointers<int, 1> extPointers(values, 12);
         verify(owner);
         verify(view);
-        verify(nc);
+        verify(extPointers);
     }
 }
 
@@ -621,14 +688,29 @@ TEST_CASE("HyperBuffer: flatData()")
         std::sort(view.flatData(), view.flatData() + view.elementCount());
         REQUIRE(view.front() == 42);
         REQUIRE(view.back() == 70);
+        
+        VERIFY_NO_ALLOCATION_EQ(buffer, data, flatData());
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, data, flatData());
+        VERIFY_NO_ALLOCATION_EQ(view, data, flatData());
+        VERIFY_NO_ALLOCATION_EQ(constView, data, flatData());
     }
     SECTION("1D variants")
     {
-        HyperBuffer<int, 1> owner(12);
+        HyperBuffer<int, 1> buffer(12);
         int values[12] = {};
         HyperBufferView<int, 1> view(values, 12);
+        REQUIRE(buffer.flatData() == buffer.data());
         REQUIRE(view.flatData() == values);
-        REQUIRE(owner.flatData() == owner.data());
+        
+        const auto& constBuffer = buffer;
+        const auto& constView = view;
+        
+        int* data = buffer.data();
+        int* dataV = &values[0];
+        VERIFY_NO_ALLOCATION_EQ(buffer, data, flatData());
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, data, flatData());
+        VERIFY_NO_ALLOCATION_EQ(view, dataV, flatData());
+        VERIFY_NO_ALLOCATION_EQ(constView, dataV, flatData());
     }
 }
 
@@ -685,9 +767,9 @@ TEST_CASE("HyperBuffer const correctness")
         fillWith3DSequence(buffer);
         verify(buffer);
     }
-    SECTION("non-contiguous view") {
-        BUILD_NC_ON_STACK_3_3_8(nonContiguousData);
-        HyperBufferViewNC<int, 3> buffer(nonContiguousData, 3, 3, 8);
+    SECTION("external-pointers view") {
+        BUILD_EXT_POINTERS_3_3_8(externalPointerData);
+        HyperBufferViewExtPointers<int, 3> buffer(externalPointerData, 3, 3, 8);
         fillWith3DSequence(buffer);
         verify(buffer);
     }
@@ -753,17 +835,11 @@ TEST_CASE("HyperBuffer: sub-buffer construction & at() access")
         fillWith3DSequence(buffer);
         verify(buffer);
     }
-    SECTION("non-contiguous view") {
-        BUILD_NC_ON_STACK_3_3_8(nonContiguousData);
-        HyperBufferViewNC<int, 3> buffer(nonContiguousData, 3, 3, 8);
+    SECTION("external-pointers view") {
+        BUILD_EXT_POINTERS_3_3_8(externalPointerData);
+        HyperBufferViewExtPointers<int, 3> buffer(externalPointerData, 3, 3, 8);
         fillWith3DSequence(buffer);
         verify(buffer);
-        
-        { // Creating a sub-buffer also does not allocate memory
-            ScopedMemorySentinel sentinel;
-            auto subBuffer = buffer.subView(1);
-            SLB_UNUSED(subBuffer);
-        }
     }
 }
 
@@ -825,9 +901,9 @@ TEST_CASE("HyperBuffer: at() is bounds-checked and does not allocate")
         HyperBufferViewAligned<int, 3, 32> buffer(data, 3, 3, 8);
         verify(buffer);
     }
-    SECTION("non-contiguous view") {
-        BUILD_NC_ON_STACK_3_3_8(nonContiguousData);
-        HyperBufferViewNC<int, 3> buffer(nonContiguousData, 3, 3, 8);
+    SECTION("external-pointers view") {
+        BUILD_EXT_POINTERS_3_3_8(externalPointerData);
+        HyperBufferViewExtPointers<int, 3> buffer(externalPointerData, 3, 3, 8);
         verify(buffer);
     }
     
@@ -919,12 +995,12 @@ TEST_CASE("HyperBuffer: out of memory behaviour")
             observeBufferAllocation(buffer);
         }());
     }
-    SECTION("view non-contiguous -- does not allocate")
+    SECTION("external-pointers view -- does not allocate")
     {
-        BUILD_NC_ON_STACK_3_3_8(nonContiguousData); // this allocation shall not be monitored
+        BUILD_EXT_POINTERS_3_3_8(externalPointerData); // this allocation shall not be monitored
         {
             ScopedMemorySentinel scopedSentinel;
-            HyperBufferViewNC<int, 3> buffer(nonContiguousData, 3, 3, 8);
+            HyperBufferViewExtPointers<int, 3> buffer(externalPointerData, 3, 3, 8);
             observeBufferAllocation(buffer);
         }
     }

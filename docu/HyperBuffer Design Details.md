@@ -52,9 +52,9 @@ An aligned view borrows an already-aligned array with existing `T` objects for t
 > **Portability note:** The custom allocator relies on the retroactive object-lifetime rules in [P0593R6](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2020/p0593r6.html) for the array used by vector. Strict pre-defect-report C++14 does not establish that array lifetime. Unofficial oolchain support for this design is extensively verified in CI for this project; please runs the tests with your toolchain in case it's not covered yet.
 
 # Memory Management Considerations for (Sub)Views
-While `HyperBufferViewNC` never allocates memory under any circumstances, you can see above that the `subView()` accessor allocates dynamic memory for the other variants. This is because a new N-1 `HyperBufferView` is constructed, which allocates memory for the pointers, even when the resulting view is one-dimensional.
+While `HyperBufferViewExtPointers` never allocates memory under any circumstances, you can see above that the `subView()` accessor allocates dynamic memory for the other variants. This is because a new N-1 `HyperBufferView` is constructed, which allocates memory for the pointers, even when the resulting view is one-dimensional.
 
-* Views do not own their scalar data, and non-contiguous views also borrow the external pointer hierarchy. That storage must remain valid while the view is used. 
+* Views do not own their scalar data, and external-pointers views also borrow the external pointer hierarchy. That storage must remain valid while the view is used. 
 * Iterators reference their buffer or view object and do not extend its lifetime. Destruction, move, or assignment of that object invalidates its iterators; changes to or destruction of backing data or the external pointer hierarchy can also invalidate them. 
 * Subviews borrow their backing storage and must not outlive it.
 

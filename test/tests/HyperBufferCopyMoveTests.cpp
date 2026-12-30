@@ -39,10 +39,10 @@ static_assert(std::is_copy_assignable<HyperBufferView<int, 3>>::value, "should b
 static_assert(std::is_nothrow_move_constructible<HyperBufferView<int, 3>>::value, "should be noexcept Move-Constructible");
 static_assert(std::is_nothrow_move_assignable<HyperBufferView<int, 3>>::value, "should be noexcept Move-Assignable");
 
-static_assert(std::is_copy_constructible<HyperBufferViewNC<int, 3>>::value, "should be Copy-Constructible");
-static_assert(std::is_copy_assignable<HyperBufferViewNC<int, 3>>::value, "should be Copy-Assignable");
-static_assert(std::is_nothrow_move_constructible<HyperBufferViewNC<int, 3>>::value, "should be noexcept Move-Constructible");
-static_assert(std::is_nothrow_move_assignable<HyperBufferViewNC<int, 3>>::value, "should be noexcept Move-Assignable");
+static_assert(std::is_copy_constructible<HyperBufferViewExtPointers<int, 3>>::value, "should be Copy-Constructible");
+static_assert(std::is_copy_assignable<HyperBufferViewExtPointers<int, 3>>::value, "should be Copy-Assignable");
+static_assert(std::is_nothrow_move_constructible<HyperBufferViewExtPointers<int, 3>>::value, "should be noexcept Move-Constructible");
+static_assert(std::is_nothrow_move_assignable<HyperBufferViewExtPointers<int, 3>>::value, "should be noexcept Move-Assignable");
 
 TEMPLATE_TEST_CASE_SIG("Copy/Move a HyperBuffer with internal allocation", "",
                        ((int Alignment), Alignment), 0, 64)
@@ -295,19 +295,19 @@ TEST_CASE("Copy/Move a HyperBuffer with external, multi-dimensional allocation")
     // Construction does not allocate memory
     {
         ScopedMemorySentinel sentinel;
-        HyperBufferViewNC<int, N> buffer(preallocData, dims);
+        HyperBufferViewExtPointers<int, N> buffer(preallocData, dims);
     }
-    HyperBufferViewNC<int, N> buffer(preallocData, dims);
+    HyperBufferViewExtPointers<int, N> buffer(preallocData, dims);
     buffer[1][0][5] = 333;
     buffer[2][1][3] = -666;
 
     // Copy assignment operator
     {
         ScopedMemorySentinel sentinel;
-        HyperBufferViewNC<int, N> bufferCopy = buffer;
+        HyperBufferViewExtPointers<int, N> bufferCopy = buffer;
         SLB_UNUSED(bufferCopy);
     }
-    HyperBufferViewNC<int, N> bufferCopy = buffer;
+    HyperBufferViewExtPointers<int, N> bufferCopy = buffer;
     verifyBuffer(bufferCopy);
     verifyBuffer(buffer); // original remains untouched
     REQUIRE(bufferCopy[0] == buffer[0]); // copy points to the same data
@@ -316,7 +316,7 @@ TEST_CASE("Copy/Move a HyperBuffer with external, multi-dimensional allocation")
 
     // Copy assignment - verify no memory is allocated
     {
-        HyperBufferViewNC<int, N> bufferCopyCtor(nullptr, 3, 2, 8);
+        HyperBufferViewExtPointers<int, N> bufferCopyCtor(nullptr, 3, 2, 8);
         {
             ScopedMemorySentinel sentinel;
             bufferCopyCtor = buffer;
@@ -330,8 +330,8 @@ TEST_CASE("Copy/Move a HyperBuffer with external, multi-dimensional allocation")
 
     // Move construction
     {
-        HyperBufferViewNC<int, N> bufferMovedFrom = buffer; // working copy
-        HyperBufferViewNC<int, N> bufferMovedTo = std::move(bufferMovedFrom);
+        HyperBufferViewExtPointers<int, N> bufferMovedFrom = buffer; // working copy
+        HyperBufferViewExtPointers<int, N> bufferMovedTo = std::move(bufferMovedFrom);
         verifyBuffer(bufferMovedTo);
         //REQUIRE bufferMovedFrom.data() != nullptr -- original remains untouched -- NOTE: this cannot be relied upon
         REQUIRE(bufferMovedTo[0] == buffer[0]); // moved points to the same data
@@ -341,8 +341,8 @@ TEST_CASE("Copy/Move a HyperBuffer with external, multi-dimensional allocation")
 
     // verify no memory is allocated during move assignment
     {
-        HyperBufferViewNC<int, N> bufferMovedFrom = buffer; // working copy
-        HyperBufferViewNC<int, N> bufferMovedToPreAlloc(nullptr, dims);
+        HyperBufferViewExtPointers<int, N> bufferMovedFrom = buffer; // working copy
+        HyperBufferViewExtPointers<int, N> bufferMovedToPreAlloc(nullptr, dims);
         {
             ScopedMemorySentinel sentinel;
             bufferMovedToPreAlloc = std::move(bufferMovedFrom);
@@ -353,8 +353,8 @@ TEST_CASE("Copy/Move a HyperBuffer with external, multi-dimensional allocation")
 
     // Move Ctor
     {
-        HyperBufferViewNC<int, N> bufferMovedFrom = buffer;
-        HyperBufferViewNC<int, N> bufferMovedToCtor(std::move(bufferMovedFrom));
+        HyperBufferViewExtPointers<int, N> bufferMovedFrom = buffer;
+        HyperBufferViewExtPointers<int, N> bufferMovedToCtor(std::move(bufferMovedFrom));
         verifyBuffer(bufferMovedToCtor);
         //REQUIRE bufferMovedFrom.data() != nullptr -- original remains untouched -- NOTE: this cannot be relied upon
         REQUIRE(bufferMovedToCtor[0] == buffer[0]); // moved points to the same data
@@ -364,10 +364,10 @@ TEST_CASE("Copy/Move a HyperBuffer with external, multi-dimensional allocation")
 
     // verify no memory is allocated during move construction
     {
-        HyperBufferViewNC<int, N> bufferMovedFrom = buffer; // working copy
+        HyperBufferViewExtPointers<int, N> bufferMovedFrom = buffer; // working copy
         {
             ScopedMemorySentinel sentinel;
-            HyperBufferViewNC<int, N> bufferMovedCtor(std::move(bufferMovedFrom));
+            HyperBufferViewExtPointers<int, N> bufferMovedCtor(std::move(bufferMovedFrom));
             SLB_UNUSED(bufferMovedCtor);
         }
         //REQUIRE bufferMovedFrom.data() != nullptr -- original remains untouched -- NOTE: this cannot be relied upon
