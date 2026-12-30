@@ -11,7 +11,7 @@ jobs:
       cxx: g++-13
       cc: gcc-13
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         submodules: 'true'
         fetch-depth: 0  # Shallow clones should be disabled for a better relevancy of analysis
@@ -43,7 +43,7 @@ jobs:
         gcovr -r .. -f ../source  --gcov-ignore-parse-errors=negative_hits.warn --exclude-unreachable-branches --exclude-throw-branches --merge-lines --sonarqube -o report/coverage.xml build
         
     - name: SonarQube Scan
-      uses: SonarSource/sonarqube-scan-action@v8
+      uses: SonarSource/sonarqube-scan-action@v9
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
