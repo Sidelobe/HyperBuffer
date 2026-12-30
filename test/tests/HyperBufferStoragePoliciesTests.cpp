@@ -17,6 +17,8 @@
 
 using namespace slb;
 
+using slb::detail::BufferGeometry;
+
 namespace
 {
 template<typename Policy>

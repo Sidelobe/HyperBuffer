@@ -21,6 +21,8 @@
 
 namespace slb
 {
+namespace detail
+{
 
 /**
  * This class performs the 'geometry' calculations for certain set of dimension extents.
@@ -220,4 +222,5 @@ private:
     
 };
 
+} // namespace detail
 } // namespace slb

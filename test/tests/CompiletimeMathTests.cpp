@@ -16,7 +16,7 @@
     #include "CompiletimeMath.hpp"
 #endif
 
-using namespace slb;
+using namespace slb::detail;
 
 TEST_CASE("CompiletimeMath Tests")
 {

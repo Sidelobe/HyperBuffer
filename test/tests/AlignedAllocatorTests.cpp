@@ -17,7 +17,7 @@
 TEST_CASE("AlignedAllocator (de)allocation tests")
 {
     constexpr std::size_t alignment = 128;
-    using Allocator = slb::AlignedAllocator<int, alignment>;
+    using Allocator = slb::detail::AlignedAllocator<int, alignment>;
     
     SECTION("Success") {
         Allocator allocator;
@@ -54,7 +54,7 @@ TEST_CASE("AlignedAllocator max_size respects its limits")
     using T = int;
     SECTION("Max is either sizeLimit or differenceLimit") {
         constexpr std::size_t alignment = 128;
-        using Allocator = slb::AlignedAllocator<T, alignment>;
+        using Allocator = slb::detail::AlignedAllocator<T, alignment>;
         
         const std::size_t overhead = sizeof(void*) + alignment - 1;
         const std::size_t sizeLimit =
@@ -69,7 +69,7 @@ TEST_CASE("AlignedAllocator max_size respects its limits")
     }
     SECTION("Ensure there is a sacrifice for alignment") {
         constexpr std::size_t alignment = std::size_t{1} << (std::numeric_limits<std::size_t>::digits - 1);
-        using Allocator = slb::AlignedAllocator<unsigned char, alignment>;
+        using Allocator = slb::detail::AlignedAllocator<unsigned char, alignment>;
         
         const auto overhead = sizeof(void*) + alignment - 1;
         REQUIRE(Allocator{}.max_size() <=
@@ -79,7 +79,7 @@ TEST_CASE("AlignedAllocator max_size respects its limits")
 
 TEST_CASE("AlignedAllocator aligns vector storage")
 {
-    using Allocator = slb::AlignedAllocator<int, 128>;
+    using Allocator = slb::detail::AlignedAllocator<int, 128>;
     std::vector<int, Allocator> values(51, 7);
     REQUIRE(TestCommon::isAlignedTo(values.data(), 128));
     REQUIRE(values[4] == 7);  // verify one of that data elements.

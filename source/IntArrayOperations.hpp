@@ -22,6 +22,8 @@
 
 namespace slb
 {
+namespace detail
+{
 
 // MARK: - std::array
 namespace StdArrayOperations
@@ -70,4 +72,5 @@ constexpr std::array<int, N-1> shaveOffFirstElement(const std::array<int, N>& ar
 
 
 } // namespace StdArrayOperations
+} // namespace detail
 } // namespace slb

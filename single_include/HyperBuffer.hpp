@@ -63,6 +63,8 @@ static constexpr std::add_const_t<T>& as_const(T& t) noexcept { return t; }
 
 namespace slb
 {
+namespace detail
+{
 
 // MARK: - Assertion handling
 namespace Assertions
@@ -70,10 +72,10 @@ namespace Assertions
 #ifndef SLB_ASSERT
     #define SLB_ASSERT(condition, ...) \
         (static_cast<bool>(condition) ? static_cast<void>(0) \
-            : Assertions::assertionFailed(#condition, __FILE__, __LINE__, ##__VA_ARGS__))
+            : ::slb::detail::Assertions::assertionFailed(#condition, __FILE__, __LINE__, ##__VA_ARGS__))
 #endif
 #ifndef SLB_ASSERT_ALWAYS
-    #define SLB_ASSERT_ALWAYS(...) Assertions::assertionFailed("", __FILE__, __LINE__, ##__VA_ARGS__)
+    #define SLB_ASSERT_ALWAYS(...) ::slb::detail::Assertions::assertionFailed("", __FILE__, __LINE__, ##__VA_ARGS__)
 #endif
 
 /**
@@ -229,6 +231,7 @@ constexpr auto apply(F&& f, const int (&array)[N]) noexcept
 } // namespace VarArgOperations
 
 
+} // namespace detail
 } // namespace slb
 
 // MARK: -------- CompiletimeMath.hpp --------
@@ -243,6 +246,8 @@ constexpr auto apply(F&& f, const int (&array)[N]) noexcept
 
 
 namespace slb
+{
+namespace detail
 {
 
 // MARK: - Variadic arguments / parameter pack helpers -- [resolved at compile time!]
@@ -392,6 +397,7 @@ constexpr T sumOfCumulativeProduct(Args... args) noexcept
 }
 
 } // namespace CompiletimeMath
+} // namespace detail
 } // namespace slb
 
 // MARK: -------- IntArrayOperations.hpp --------
@@ -413,6 +419,8 @@ constexpr T sumOfCumulativeProduct(Args... args) noexcept
 // ---------------------------------------------------------------------------------------------------------------------
 
 namespace slb
+{
+namespace detail
 {
 
 // MARK: - std::array
@@ -462,6 +470,7 @@ constexpr std::array<int, N-1> shaveOffFirstElement(const std::array<int, N>& ar
 
 
 } // namespace StdArrayOperations
+} // namespace detail
 } // namespace slb
 
 // MARK: -------- BufferGeometry.hpp --------
@@ -477,6 +486,8 @@ constexpr std::array<int, N-1> shaveOffFirstElement(const std::array<int, N>& ar
 
 
 namespace slb
+{
+namespace detail
 {
 
 /**
@@ -677,6 +688,7 @@ private:
     
 };
 
+} // namespace detail
 } // namespace slb
 
 // MARK: -------- AlignedAllocator.hpp --------
@@ -692,6 +704,8 @@ private:
 
 
 namespace slb
+{
+namespace detail
 {
 
 template<typename T, std::size_t Alignment>
@@ -789,6 +803,7 @@ public:
 };
 
 
+} // namespace detail
 } // namespace slb
 
 // MARK: -------- HyperBufferStoragePolicies.hpp --------
@@ -827,10 +842,10 @@ class StoragePolicyOwning
                   (static_cast<std::size_t>(Alignment) % sizeof(T) == 0 || sizeof(T) % static_cast<std::size_t>(Alignment) == 0)),
                   "Alignment and element size must divide one another");
     using size_type                 = int;
-    using pointer_type              = typename add_pointers_to_type<T, N>::type;
-    using const_pointer_type        = typename add_const_pointers_to_type<T, N>::type;
+    using pointer_type              = typename detail::add_pointers_to_type<T, N>::type;
+    using const_pointer_type        = typename detail::add_const_pointers_to_type<T, N>::type;
     using data_storage_type         = std::conditional_t<Alignment <= 0, std::vector<T>,
-                                                                         std::vector<T, AlignedAllocator<T, Alignment>> >;
+                                                                         std::vector<T, detail::AlignedAllocator<T, Alignment>> >;
 
 public:
     static constexpr bool is_flat_storage = Alignment == 0;
@@ -913,7 +928,7 @@ private:
     friend class StoragePolicyView<T, N, Alignment>;
     
     /** Handles the geometry (organization) of the data memory, enabling multi-dimensional access to it */
-    BufferGeometry<N, static_cast<int>(sizeof(T)), Alignment> m_bufferGeometry;
+    detail::BufferGeometry<N, static_cast<int>(sizeof(T)), Alignment> m_bufferGeometry;
     
     /** All the data (innermost dimension) is stored in a 1D structure and access with offsets to simulate multi-dimensionality */
     data_storage_type m_data;
@@ -943,8 +958,8 @@ class StoragePolicyView
                   (static_cast<std::size_t>(Alignment) % sizeof(T) == 0 || sizeof(T) % static_cast<std::size_t>(Alignment) == 0)),
                   "Alignment and element size must divide one another");
     using size_type                 = int;
-    using pointer_type              = typename add_pointers_to_type<T, N>::type;
-    using const_pointer_type        = typename add_const_pointers_to_type<T, N>::type;
+    using pointer_type              = typename detail::add_pointers_to_type<T, N>::type;
+    using const_pointer_type        = typename detail::add_const_pointers_to_type<T, N>::type;
     
 public:
     static constexpr bool is_flat_storage = Alignment == 0;
@@ -1023,7 +1038,7 @@ public:
     
 private:
     /** Handles the geometry (organization) of the data memory, enabling multi-dimensional access to it */
-    BufferGeometry<N, static_cast<int>(sizeof(T)), Alignment> m_bufferGeometry;
+    detail::BufferGeometry<N, static_cast<int>(sizeof(T)), Alignment> m_bufferGeometry;
     
     /** Pointer to the externally-allocated data memory */
     T* m_externalData;
@@ -1047,9 +1062,9 @@ template<typename T, int N>
 class StoragePolicyViewNonContiguous
 {
     using size_type                 = int;
-    using pointer_type              = typename add_pointers_to_type<T, N>::type;
-    using const_pointer_type        = typename add_const_pointers_to_type<T, N>::type;
-    using subdim_pointer_type       = typename remove_pointers_from_type<pointer_type, 1>::type;
+    using pointer_type              = typename detail::add_pointers_to_type<T, N>::type;
+    using const_pointer_type        = typename detail::add_const_pointers_to_type<T, N>::type;
+    using subdim_pointer_type       = typename detail::remove_pointers_from_type<pointer_type, 1>::type;
     
 public:
     static constexpr bool is_flat_storage = false;
@@ -1062,7 +1077,7 @@ public:
         m_externalData(preAllocatedData)
     {
         static_assert(sizeof...(I) == N, "Incorrect number of dimension extents");
-        SLB_ASSERT(CompiletimeMath::areAllPositive(i...), "Invalid Dimension extents");
+        SLB_ASSERT(detail::CompiletimeMath::areAllPositive(i...), "Invalid Dimension extents");
     }
             
     /** Constructor that takes the extents of the dimensions as a std::array */
@@ -1070,7 +1085,7 @@ public:
         m_dimensionExtents(dimensionExtents),
         m_externalData(preAllocatedData)
     {
-        SLB_ASSERT(CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
+        SLB_ASSERT(detail::CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
     }
     
     /** Constructor that takes the extents of the dimensions as a std::vector */
@@ -1079,7 +1094,7 @@ public:
     {
         SLB_ASSERT(dimensionExtentsVector.size() == N, "Incorrect number of dimension extents");
         std::copy(dimensionExtentsVector.begin(), dimensionExtentsVector.end(), m_dimensionExtents.begin());
-        SLB_ASSERT(CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
+        SLB_ASSERT(detail::CompiletimeMath::areAllPositive(m_dimensionExtents), "Invalid Dimension extents");
     }
     
     /** @return a modifiable pointer to a subdimension of the data */
@@ -1294,10 +1309,10 @@ namespace slb
 template<typename T, int N, class StoragePolicy = StoragePolicyOwning<T, N>>
 class HyperBuffer
 {
-    using multidim_pointer_type       = typename add_pointers_to_type<T, N>::type;
-    using multidim_const_pointer_type = typename add_const_pointers_to_type<T, N>::type;
-    using subdim_pointer_type         = typename remove_pointers_from_type<multidim_pointer_type, 1>::type;
-    using subdim_const_pointer_type   = typename remove_pointers_from_type<multidim_const_pointer_type, 1>::type;
+    using multidim_pointer_type       = typename detail::add_pointers_to_type<T, N>::type;
+    using multidim_const_pointer_type = typename detail::add_const_pointers_to_type<T, N>::type;
+    using subdim_pointer_type         = typename detail::remove_pointers_from_type<multidim_pointer_type, 1>::type;
+    using subdim_const_pointer_type   = typename detail::remove_pointers_from_type<multidim_const_pointer_type, 1>::type;
     
 public:
     using value_type = T;
@@ -1335,11 +1350,11 @@ public:
     const std::array<int, N>& sizes() const noexcept { return m_storage.sizes(); }
     int elementCount() const
     {
-        SLB_ASSERT(CompiletimeMath::areAllPositive(sizes()), "Invalid dimension extent");
-        return StdArrayOperations::product(sizes());
+        SLB_ASSERT(detail::CompiletimeMath::areAllPositive(sizes()), "Invalid dimension extent");
+        return detail::StdArrayOperations::product(sizes());
     }
 
-    bool empty() const noexcept { return CompiletimeMath::containsZero(sizes()); }
+    bool empty() const noexcept { return detail::CompiletimeMath::containsZero(sizes()); }
     
     // MARK: iterators
     const_iterator begin()  const noexcept { return const_iterator(this, false); }
@@ -1414,7 +1429,7 @@ private:
     {
         SLB_ASSERT(index >= 0 && index < this->size(0), "Index out of range");
         auto subViewData = m_storage.getSubDimData(index);
-        std::array<int, N-1> subViewDims = StdArrayOperations::shaveOffFirstElement(sizes());
+        std::array<int, N-1> subViewDims = detail::StdArrayOperations::shaveOffFirstElement(sizes());
         return HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy>(subViewData, subViewDims);
     }
     

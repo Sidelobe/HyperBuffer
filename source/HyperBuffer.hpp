@@ -50,10 +50,10 @@ namespace slb
 template<typename T, int N, class StoragePolicy = StoragePolicyOwning<T, N>>
 class HyperBuffer
 {
-    using multidim_pointer_type       = typename add_pointers_to_type<T, N>::type;
-    using multidim_const_pointer_type = typename add_const_pointers_to_type<T, N>::type;
-    using subdim_pointer_type         = typename remove_pointers_from_type<multidim_pointer_type, 1>::type;
-    using subdim_const_pointer_type   = typename remove_pointers_from_type<multidim_const_pointer_type, 1>::type;
+    using multidim_pointer_type       = typename detail::add_pointers_to_type<T, N>::type;
+    using multidim_const_pointer_type = typename detail::add_const_pointers_to_type<T, N>::type;
+    using subdim_pointer_type         = typename detail::remove_pointers_from_type<multidim_pointer_type, 1>::type;
+    using subdim_const_pointer_type   = typename detail::remove_pointers_from_type<multidim_const_pointer_type, 1>::type;
     
 public:
     using value_type = T;
@@ -91,11 +91,11 @@ public:
     const std::array<int, N>& sizes() const noexcept { return m_storage.sizes(); }
     int elementCount() const
     {
-        SLB_ASSERT(CompiletimeMath::areAllPositive(sizes()), "Invalid dimension extent");
-        return StdArrayOperations::product(sizes());
+        SLB_ASSERT(detail::CompiletimeMath::areAllPositive(sizes()), "Invalid dimension extent");
+        return detail::StdArrayOperations::product(sizes());
     }
 
-    bool empty() const noexcept { return CompiletimeMath::containsZero(sizes()); }
+    bool empty() const noexcept { return detail::CompiletimeMath::containsZero(sizes()); }
     
     // MARK: iterators
     const_iterator begin()  const noexcept { return const_iterator(this, false); }
@@ -170,7 +170,7 @@ private:
     {
         SLB_ASSERT(index >= 0 && index < this->size(0), "Index out of range");
         auto subViewData = m_storage.getSubDimData(index);
-        std::array<int, N-1> subViewDims = StdArrayOperations::shaveOffFirstElement(sizes());
+        std::array<int, N-1> subViewDims = detail::StdArrayOperations::shaveOffFirstElement(sizes());
         return HyperBuffer<T, N-1, typename StoragePolicy::SubBufferPolicy>(subViewData, subViewDims);
     }
     

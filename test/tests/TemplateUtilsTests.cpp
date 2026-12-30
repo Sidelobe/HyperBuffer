@@ -18,7 +18,7 @@
     #include "CompiletimeMath.hpp"
 #endif
 
-using namespace slb;
+using namespace slb::detail;
 
 static_assert(std::is_same<add_pointers_to_type<int,1>::type, int*>{}, "");
 static_assert(std::is_same<add_pointers_to_type<float,3>::type, float***>{}, "");

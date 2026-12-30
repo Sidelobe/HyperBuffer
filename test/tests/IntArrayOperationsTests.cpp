@@ -17,7 +17,7 @@
     #include "IntArrayOperations.hpp"
 #endif
 
-using namespace slb;
+using namespace slb::detail;
 
 TEST_CASE("StdArrayOperations Tests")
 {

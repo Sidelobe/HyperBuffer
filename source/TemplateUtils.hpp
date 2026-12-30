@@ -38,6 +38,8 @@ static constexpr std::add_const_t<T>& as_const(T& t) noexcept { return t; }
 
 namespace slb
 {
+namespace detail
+{
 
 // MARK: - Assertion handling
 namespace Assertions
@@ -45,10 +47,10 @@ namespace Assertions
 #ifndef SLB_ASSERT
     #define SLB_ASSERT(condition, ...) \
         (static_cast<bool>(condition) ? static_cast<void>(0) \
-            : Assertions::assertionFailed(#condition, __FILE__, __LINE__, ##__VA_ARGS__))
+            : ::slb::detail::Assertions::assertionFailed(#condition, __FILE__, __LINE__, ##__VA_ARGS__))
 #endif
 #ifndef SLB_ASSERT_ALWAYS
-    #define SLB_ASSERT_ALWAYS(...) Assertions::assertionFailed("", __FILE__, __LINE__, ##__VA_ARGS__)
+    #define SLB_ASSERT_ALWAYS(...) ::slb::detail::Assertions::assertionFailed("", __FILE__, __LINE__, ##__VA_ARGS__)
 #endif
 
 /**
@@ -204,4 +206,5 @@ constexpr auto apply(F&& f, const int (&array)[N]) noexcept
 } // namespace VarArgOperations
 
 
+} // namespace detail
 } // namespace slb
