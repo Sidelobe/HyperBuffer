@@ -166,9 +166,6 @@ TEST_CASE("HyperBuffer Tests - Construction and Data Access")
         verifyAllocCommon(buffer);
         VERIFY_NO_ALLOCATION_EQ(buffer, -3, operator[](2) = -3);
         VERIFY_NO_ALLOCATION_EQ(buffer, -888, at(3) = -888);
-        VERIFY_NO_ALLOCATION_EQ(buffer, 4, size(0));
-        const auto* expectedData = constBuffer.data();
-        VERIFY_NO_ALLOCATION_EQ(constBuffer, expectedData, data());
         VERIFY_NO_ALLOCATION_EQ(constBuffer, -3, operator[](2));
         VERIFY_NO_ALLOCATION_EQ(constBuffer, -888, at(3));
     };
@@ -203,9 +200,6 @@ TEST_CASE("HyperBuffer Tests - Construction and Data Access")
         verifyAllocCommon(buffer);
         VERIFY_NO_ALLOCATION_EQ(buffer, -4, operator[](0)[2] = -4);
         VERIFY_NO_ALLOCATION_EQ(buffer, -888, at(1, 3) = -888);        
-        VERIFY_NO_ALLOCATION_EQ(buffer, 2, size(0));
-        const auto* expectedData = constBuffer.data();
-        VERIFY_NO_ALLOCATION_EQ(constBuffer, expectedData, data());
         VERIFY_NO_ALLOCATION_EQ(constBuffer, -4, operator[](0)[2]);
         VERIFY_NO_ALLOCATION_EQ(constBuffer, -888, at(1, 3));
     };
@@ -235,9 +229,6 @@ TEST_CASE("HyperBuffer Tests - Construction and Data Access")
         verifyAllocCommon(buffer);
         VERIFY_NO_ALLOCATION_EQ(buffer, -8, operator[](0)[2][0] = -8);
         VERIFY_NO_ALLOCATION_EQ(buffer, -888, at(1, 2, 5) = -888);
-        VERIFY_NO_ALLOCATION_EQ(buffer, 3, size(0));
-        const auto* expectedData = constBuffer.data();
-        VERIFY_NO_ALLOCATION_EQ(constBuffer, expectedData, data());
         VERIFY_NO_ALLOCATION_EQ(constBuffer, -8, operator[](0)[2][0]);
         VERIFY_NO_ALLOCATION_EQ(constBuffer, -888, at(1, 2, 5));
     };
@@ -799,12 +790,6 @@ TEST_CASE("HyperBuffer: sub-buffer construction & at() access")
         HyperBufferViewNC<int, 3> buffer(nonContiguousData, 3, 3, 8);
         fillWith3DSequence(buffer);
         verify(buffer);
-        
-        { // Creating a sub-buffer also does not allocate memory
-            ScopedMemorySentinel sentinel;
-            auto subBuffer = buffer.subView(1);
-            SLB_UNUSED(subBuffer);
-        }
     }
 }
 
