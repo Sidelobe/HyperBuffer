@@ -552,20 +552,56 @@ TEST_CASE("HyperBuffer: iterators")
         REQUIRE(constBuffer.back() == -2);
 
         int sum = 0;
+        int mutableSum = 0;
+        int explicitConstSum = 0;
         int first = 0;
         int last = 0;
         {
             ScopedMemorySentinel sentinel;
             buffer.fill(42);
+            for (auto it = buffer.begin(); it != buffer.end(); ++it) {
+                mutableSum += *it;
+                ++*it;
+            }
             for (const auto& value : constBuffer) {
                 sum += value;
             }
+            for (auto it = buffer.cbegin(); it != buffer.cend(); it++) {
+                explicitConstSum += *it;
+            }
+            buffer.fill(42);
             first = constBuffer.front();
             last = constBuffer.back();
         }
-        REQUIRE(sum == 42 * 12);
+        REQUIRE(mutableSum == 42 * 12);
+        REQUIRE(sum == 43 * 12);
+        REQUIRE(explicitConstSum == 43 * 12);
         REQUIRE(first == 42);
         REQUIRE(last == 42);
+
+        auto mutableIt = buffer.begin();
+        auto second = mutableIt;
+        ++second;
+        auto constIt = constBuffer.begin();
+        VERIFY_NO_ALLOCATION_EQ(buffer, mutableIt, begin());
+        VERIFY_NO_ALLOCATION_EQ(buffer, buffer.end(), end());
+        VERIFY_NO_ALLOCATION_EQ(buffer, constIt, cbegin());
+        VERIFY_NO_ALLOCATION_EQ(buffer, constBuffer.end(), cend());
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, constIt, begin());
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, constBuffer.end(), end());
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, constIt, cbegin());
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, constBuffer.end(), cend());
+        VERIFY_NO_ALLOCATION_EQ(mutableIt, &buffer.front(), operator->());
+        VERIFY_NO_ALLOCATION_EQ(constIt, &constBuffer.front(), operator->());
+        VERIFY_NO_ALLOCATION_EQ(constBuffer, &constBuffer.front(), cbegin().operator->());
+        VERIFY_NO_ALLOCATION_EQ(mutableIt, 40, operator*() = 40);
+        VERIFY_NO_ALLOCATION_EQ(second, 41, operator*() = 41);
+        VERIFY_NO_ALLOCATION_EQ(mutableIt, buffer.begin(), operator++(0));
+        VERIFY_NO_ALLOCATION_EQ(mutableIt, 41, operator*());
+        VERIFY_NO_ALLOCATION_EQ(constIt, constBuffer.begin(), operator++(0));
+        VERIFY_NO_ALLOCATION_EQ(constIt, 41, operator*());
+        *buffer.begin() = 42;
+        *mutableIt = 42;
     };
 
     SECTION("owning 3D and contiguous view")
